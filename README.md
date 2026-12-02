@@ -1,17 +1,25 @@
 # wind — the Wind Stream CLI
 
 Binary distribution of **wind**, the Wind Stream CLI. `wind` connects Wind
-Stream workflows to your AI coding tools like Claude Code and Codex.
+Stream workflows to your AI coding tools like Claude Code, Codex, and Antigravity CLI (`agy`).
 `wind` connects work to your GitHub integration and makes sure workstreams stay together.
 It sets up the session, and returns traces and surfaces your retrospective to Wind Stream.
 
 This repository is for the released binaries
 ([Releases](../../releases)) only and is written by Wind Stream's publish pipeline.
 
-## Connect with your coding agent
+## Get started
 
-Use the [focused setup guide](docs/agents.md) with Claude Code or Codex in your
-repository. The guide checks the installed release before attempting setup.
+1. Sign up or sign in at [app.windstream.ai/signup](https://app.windstream.ai/signup).
+2. Install `wind` below, then choose your agent, sign in, and configure the integration:
+
+```bash
+wind agent claude   # or: wind agent codex | wind agent agy
+wind auth login
+wind setup
+```
+
+See the [coding agent setup guide](docs/agents.md) for agent-specific notes and verification.
 
 ## Install
 

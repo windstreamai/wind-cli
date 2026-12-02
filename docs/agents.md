@@ -1,6 +1,6 @@
 # Connect your coding agent to Wind Stream
 
-Use this guide in Claude Code or Codex, in the person's current repository.
+Use this guide in Claude Code, Codex, or Antigravity CLI (`agy`), in the person's current repository.
 Connect using their Wind Stream identity and approved organization. Stop after
 connection verification; creating a Brief or starting a build is a separate task.
 Keep passwords, tokens, and credential files out of the conversation.
@@ -25,78 +25,65 @@ Use `brew upgrade windstreamai/tap/wind` for an existing Homebrew installation.
 For other installations, use the official instructions and release checksums:
 https://github.com/windstreamai/wind-cli#install
 
-Check `wind onboard --help` and `wind setup --help`. This flow requires the v0.5.0
-onboarding commands and setup's paired `--connection` / `--organization` flags.
-If the installed release lacks them, report the update requirement and stop.
 Do not substitute token pasting or an unverified source build.
 
-## 3. Get browser approval
+## 3. Sign up and sign in
 
-Use production unless the person explicitly chose another deployment. From an
-unbound directory, start a resumable operation:
+New users should sign up in the browser at https://app.windstream.ai/signup and
+complete account/organization setup there first.
 
-```sh
-wind onboard start --host https://app.windstream.ai --json
-```
-
-Save the returned operation ID. Show the returned `verification_uri` and
-`user_code` to the person. They sign in and approve their organization in the
-browser. If they need an account first, send them to
-https://app.windstream.ai/signup; existing members can use
-https://app.windstream.ai/login. Let them handle agreements, billing and consent.
-Respect invitation, enrollment, and plan requirements.
-
-After approval, resume the same operation, replacing OPERATION_ID:
+Once the account and organization exist, sign in from the terminal:
 
 ```sh
-wind onboard resume OPERATION_ID --host https://app.windstream.ai --json
+wind auth login
 ```
 
-When pending, wait at least `retry_after_seconds` before resuming. When
-`organization_required`, have the person choose from the returned organizations
-and resume with `--organization APPROVED_ORG_ID`. Never choose one arbitrarily.
-An `authorized` response needs another resume for live MCP verification.
+`wind auth login` opens the browser approval page (or prints the URL and short
+code if a browser cannot open). Approve access for the target organization. If
+multiple organizations are approved, select the active one:
 
-For denial, stop. For expiry, ask the person to approve a new operation. For
-`uncertain`, have them review grants in Access before starting again; do not replay
-an uncertain exchange. A PAT override or conflicting worktree pin is a blocker,
-not permission to change authority. Never print the override's value.
+```sh
+wind auth use --organization ORGANIZATION_ID
+```
+
+Credentials stay in OS-protected storage. A `WIND_TOKEN` override or conflicting
+worktree pin blocks automatic OAuth selection; unset `WIND_TOKEN` explicitly for
+OAuth setup and never print secret values.
 
 ## 4. Configure this coding agent
 
-A `connected` response includes the approved connection and organization IDs.
-Select the current agent and configure those exact IDs:
+Select the coding agent and run setup:
 
 ```sh
 wind agent claude
 # For Codex: wind agent codex
-WIND_HOST=https://app.windstream.ai wind setup --connection CONNECTION_ID --organization ORGANIZATION_ID
+# For Antigravity CLI: wind agent agy
+wind setup
 ```
 
-In PowerShell, set `$env:WIND_HOST` for setup and restore it afterward. Keep the
-same explicitly selected deployment throughout the task. This setup changes the
-selected agent integration and Wind agent preference; it does not change OAuth
-defaults or worktree bindings. Credentials stay in Wind's protected store.
+To target a specific stored connection without changing the default, pass paired
+`--connection CONNECTION_ID --organization ORGANIZATION_ID` flags to `wind setup`.
+Setup updates only the selected agent integration and Wind's default agent
+preference; it does not change worktree bindings or write credentials into agent
+configuration files.
 
 Read setup's warnings: exit code zero alone is not success. Preserve conflicting
 registrations and explain the supported repair before replacing anything. In
-Codex, have the person review/trust Wind hooks from `/hooks` when requested.
-Additional PAT-based workflows are not prerequisites for this connection task.
+Codex, have the person review/trust Wind hooks from `/hooks` when requested. In
+Antigravity CLI, if setup reports a conflicting global `windstream` MCP entry in
+`~/.gemini/config/mcp_config.json`, have the person run `agy mcp remove windstream`
+so the plugin's OAuth bridge is used cleanly.
 
-## 5. Verify through the agent
+## 5. Verify the connection
 
-For a newly created connection, resume the operation once more and require fresh
-MCP evidence (`verification.cached` is false) for the expected organization.
-Then use the coding agent's native MCP connection to discover Wind tools and
-make a fresh read-only request through the same connection, organization and
-host. Do not create or upload work merely to test access.
+Check local auth readiness with `wind auth status`, then use the coding agent's
+native Wind Stream MCP connection to discover Wind tools and make a fresh
+read-only request for the expected organization. Do not create or upload work
+merely to test access.
 
-An existing connection may have no onboarding operation ID; its fresh native MCP
-request provides the live proof. Cached tool names or a saved registration do not.
-If the host must reopen to load MCP changes, report configuration complete but
-verification pending, and give the exact continuation step. Do not reauthorize
-just to obtain an operation ID.
+If the coding agent must reopen to load MCP changes, report configuration
+complete with verification pending and give the exact continuation step.
 
-Report the connected agent, deployment, approved organization, and successful
-check. If blocked, state what remains and the next action. Let the person choose
-their first task after the connection works.
+Report the connected agent, approved organization, and successful check. If
+blocked, state what remains and the next action. Let the person choose their
+first task after the connection works.

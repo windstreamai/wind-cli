@@ -1,15 +1,15 @@
 # Install wind (Windows)
 
-`wind` is the Wind Stream CLI. Instead of launching your coding tool directly, you run `wind up` — it prepares the worktree and session manifest, then launches your selected coding agent. Claude Code and Codex have connected MCP, connect, and trace-return paths. Once you're installed and connected, [Getting started](getting-started.md) walks through the full loop.
+`wind` is the Wind Stream CLI. Instead of launching your coding tool directly, you run `wind up` — it prepares the worktree and session manifest, then launches your selected coding agent. Claude Code, Codex, and Antigravity CLI (`agy 1.5.16+`) have connected MCP, connect, and trace-return paths. Once you're installed and connected, [Getting started](getting-started.md) walks through the full loop.
 
 > On macOS or Linux? See [install.md](install.md). This guide is PowerShell-first.
 
 ## Prerequisites
 
-- Claude Code or Codex CLI installed and signed in
+- Claude Code, Codex CLI, or Antigravity CLI (`agy 1.5.16+`) installed and signed in
 - `git`, and `gh` (the GitHub CLI) authenticated — used by `wind up` to work with your repos on GitHub; public binary downloads do not require a GitHub login
 - A Wind Stream account with MCP access (token generated in step 2)
-- **Windows Terminal** recommended — `wind surf` / `wind down` use a full-screen raw-mode TUI, which is happiest on ConPTY (Windows Terminal / modern PowerShell). Legacy `conhost` may not render or restore it cleanly.
+- **Windows Terminal** recommended — `wind down` uses a full-screen raw-mode TUI, which is happiest on ConPTY (Windows Terminal / modern PowerShell). Legacy `conhost` may not render or restore it cleanly.
 
 ## 1. Install the binary
 
@@ -74,15 +74,15 @@ listing is live.
 
 ## 2. Connect to Wind Stream
 
-Installing the binary does not deploy the Wind Stream integration — `wind setup` does. Sign in first with `wind auth login` (the terminal shows an address and a code; approve access in the browser; the credential is protected with DPAPI). Choose Codex first if that is your agent; otherwise Claude Code remains the default. Setup registers a local Wind Stream MCP bridge for the selected agent and uses the Codex-specific path when Codex is selected; that path leaves Claude configuration unchanged. The hooks and uploads still use a token in this release: generate one in Wind Stream under **Settings → API Tokens** and store it with `wind auth login --token`:
+Installing the binary does not deploy the Wind Stream integration — `wind setup` does. Sign in first with `wind auth login` (the terminal shows an address and a code; approve access in the browser; the credential is protected with DPAPI). Choose Codex or Antigravity CLI (`agy`) first if that is your agent; otherwise Claude Code remains the default. Setup registers a local Wind Stream MCP bridge for the selected agent and touches only that agent's configuration. The hooks and uploads still use a token in this release: generate one in Wind Stream under **Settings → API Tokens** and store it with `wind auth login --token`:
 
 ```powershell
 wind auth login
-wind agent codex   # optional; omit for Claude Code
+wind agent codex   # or `wind agent agy` (`antigravity` alias); omit for Claude Code
 wind setup
 ```
 
-Restart Claude Code after its setup path. For Codex, launch it once, open `/hooks`, and trust the Wind lifecycle hooks when prompted; the native MCP and `$windstream-connect` skill load on launch.
+Restart Claude Code after its setup path. For Codex, launch it once, open `/hooks`, and trust the Wind lifecycle hooks when prompted; the native MCP and `$windstream-connect` skill load on launch. For Antigravity CLI (`agy`), setup deploys the native plugin under `~/.gemini/config/plugins/windstream/` (OAuth-only MCP bridge with `timeoutSeconds: 360`, lifecycle hooks, and `/windstream` + `/windstream-connect` skills).
 
 ## 3. Verify
 
@@ -125,29 +125,21 @@ Then confirm the rest (use the MCP command for your selected agent):
 wind -v                 # the version you installed — a stale wind.exe earlier on PATH is the #1 trap
 claude mcp list         # windstream → ✓ (connected)
 codex mcp list          # windstream → enabled, bearer env WINDSTREAM_TOKEN
+agy plugin validate "$HOME\.gemini\config\plugins\windstream" --strict  # Antigravity CLI plugin check
 wind hook --selftest    # [ok] git spawn / manifest / token / api reachable
 wind status             # readiness of installed coding tools
 ```
 
-In Claude Code (after the restart) type `/` — **`/windstream-connect`** should be in the list. In Codex, invoke **`$windstream-connect`** and use `/hooks` to confirm the Wind hooks are trusted. If the selected connect entry is missing, re-run `wind setup` from the installed binary.
-
-Finally, smoke the TUI and confirm it **restores your terminal** on exit:
-
-```powershell
-wind surf "hello"       # full-screen UI opens (header + thread + composer)
-```
-
-Type a line, try `/menu` and `/open`, then `/exit` — the prompt should return **clean** (no leftover raw-mode, no garbled screen). `Ctrl-C` and `Ctrl-D` should also exit and leave the terminal usable.
+In Claude Code (after the restart) type `/` — **`/windstream-connect`** should be in the list. In Codex, invoke **`$windstream-connect`** and use `/hooks` to confirm the Wind hooks are trusted. In Antigravity CLI, invoke **`/windstream`** (or the **`/windstream-connect`** alias). If the selected connect entry is missing, re-run `wind setup` from the installed binary.
 
 ## Use it
 
 From a repo with a `release/<version>` branch, start a connected session:
 
 ```powershell
-wind up <release> <slug>   # worktree off release/<release> + a connected agent session
-wind agent codex           # make Codex the default launcher; re-run wind setup after changing it
-wind surf <topic>          # deliberate with Wind Stream in your terminal, any time
-wind down                  # capture the retrospective for the session
+wind up <release> <slug>     # worktree off release/<release> + a connected agent session
+wind agent claude|codex|agy  # change the default launcher; re-run wind setup after changing it
+wind down                    # capture the retrospective for the session
 ```
 
 See [Getting started](getting-started.md) for the full loop.

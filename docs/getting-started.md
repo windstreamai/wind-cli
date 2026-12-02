@@ -2,7 +2,7 @@
 
 A connected session is a coding session that already knows which Wind Stream session it belongs to — before you've typed a word. You run `wind`, and `wind` launches your coding tool already wired up — the worktree, the session manifest, the MCP, and the hooks are all in place. This guide walks the full loop, start to finish.
 
-`wind agent claude|codex` selects the default launcher, and `wind up --agent <agent>` overrides it once. Claude Code and Codex are connected integrations. When Codex is selected, `wind setup` configures only Codex and leaves Claude Code configuration alone. On the first Codex launch, open `/hooks` and trust Wind's lifecycle hooks when prompted.
+`wind agent claude|codex|agy` selects the default launcher (`antigravity` aliases to `agy`), and `wind up --agent <agent>` overrides it once. Claude Code, Codex, and Antigravity CLI (`agy`) are connected integrations. When Codex or Antigravity CLI is selected, `wind setup` configures only that agent and leaves Claude Code configuration alone. On the first Codex launch, open `/hooks` and trust Wind's lifecycle hooks when prompted. Antigravity CLI receives a native plugin under `~/.gemini/config/plugins/windstream/` (OAuth-only MCP bridge, lifecycle hooks, and `/windstream` + `/windstream-connect` skills).
 
 > Not installed yet? See [Install (macOS / Linux)](install.md) or [Install (Windows)](install-windows.md) first.
 
@@ -11,9 +11,9 @@ A connected session is a coding session that already knows which Wind Stream ses
 ```
 wind up <release> my-feature
   → worktree at ../worktrees/<repo>-<release>-my-feature, branched off release/<release>
-  → Claude or Codex attaches or creates a Wind Stream session
+  → Claude, Codex, or Antigravity CLI attaches or creates a Wind Stream session
   → …do the work…
-  → on session end, the hook returns a trace to Wind Stream
+  → traces return to Wind Stream (per turn via local sync server for agy; on session end for Claude/Codex)
 ```
 
 The sections below walk each step.
@@ -24,7 +24,7 @@ The sections below walk each step.
 wind up <release> <slug>
 ```
 
-creates a worktree off `release/<release>`, writes the session manifest into it, and launches the selected coding agent there. Claude Code enters `/windstream-connect`; Codex starts with `$windstream-connect`. Either path attaches to (or creates) the Wind Stream session behind the work.
+creates a worktree off `release/<release>`, writes the session manifest into it, and launches the selected coding agent there. Claude Code enters `/windstream-connect`; Codex starts with `$windstream-connect`; Antigravity CLI launches `agy -i "/windstream"`. Each path attaches to (or creates) the Wind Stream session behind the work. You can also start `agy` in any directory and run `/windstream` directly for self-service Wind Stream access (both paths route through `wind __internal skill`).
 
 If `release/<release>` doesn't exist yet, wind creates and pushes it first — with a confirm prompt at an interactive terminal, or immediately with `--create` (what you need non-interactively, e.g. in CI). Run the release-only form on its own to just take that step, with no session attached:
 
@@ -42,15 +42,7 @@ Reviewing someone else's PR has its own form too: `wind up review --gh <pr-url|n
 
 ## During the work
 
-Deliberate with Wind Stream from your terminal, any time:
-
-```bash
-wind surf <topic>
-```
-
-It opens a full-screen terminal UI (TUI) — continuing an existing Wind Stream conversation about that topic, or starting a new one. Type `/exit` to leave (`/quit` works too, as a silent alias) and drop back to your shell. Always give it a topic — bare `wind surf` currently just prints a reminder to add one.
-
-Inside Claude Code, the same reach is available through the `windstream-*` slash commands that `wind setup` deployed there — `/windstream-connect` is the one that opened this session. In Codex, `$windstream-connect` owns that connection step and the native `windstream` MCP supplies the conversation tool.
+Inside Claude Code, Wind Stream is available through the `windstream-*` slash commands that `wind setup` deployed there — `/windstream-connect` is the one that opened this session. In Codex, `$windstream-connect` owns that connection step and the native `windstream` MCP supplies the conversation tool. In Antigravity CLI (`agy`), the `/windstream` plugin skill (plus `/windstream-connect` alias) dynamically invokes `wind __internal skill` for either a prepared worktree or a bare self-service session, calling the plugin's OAuth `wind mcp bridge` (`timeoutSeconds: 360`).
 
 Want the session in your browser instead of the terminal? From anywhere in the worktree:
 
@@ -68,7 +60,7 @@ wind down
 
 drafts a retrospective from this seat's own work and agent sessions, shows what wind verified (and what it couldn't), and asks *anything to add?* Choose Down to record it to the Wind Stream session this worktree is attached to, or Add something to type an addition (typing `down` there records it). Cancel, or `/exit`, records no retrospective; the draft exchange stays on the session as context. For the free-form interview instead, run `wind down --interview`.
 
-You don't have to run it, though: the SessionEnd hook returns a trace of the session to Wind Stream automatically when the coding session ends, `wind down` or not. Claude uploads within its hook budget. Codex spools locally within its three-second hook budget, notifies the parent `wind` CLI, and that CLI completes the upload after Codex exits. Running `wind down` adds your own account of the work on top of that trace — it doesn't replace it.
+You don't have to run it, though: wind's lifecycle hooks return a trace of the session to Wind Stream automatically, `wind down` or not. Claude uploads within its SessionEnd hook budget. Codex spools locally within its three-second SessionEnd hook budget, notifies the parent `wind` CLI, and that CLI completes the upload after Codex exits. Antigravity CLI (`agy`) notifies wind's durable per-turn local sync server at the end of every turn (`Stop` hook), uploading asynchronously outside any hook budget, and `wind up` flushes any remaining updates when `agy` exits. `wind down` and `wind trace brief` ground retrospectives directly in bound Claude Code and Antigravity CLI transcripts. Running `wind down` adds your own account of the work on top of that trace — it doesn't replace it.
 
 For non-interactive runs (CI, scripts), add `--yes` to record the generated draft without asking, or `--message <text>` to record your own words verbatim instead (the argument is the retrospective — supplying it is the approval). For text kept in a file, `--message-file <path>` records the file's contents as they are. Off a terminal with neither, `wind down` refuses rather than hang, then prints a short self-review brief for the agent driving it to write from. (`--easy` is still accepted for compatibility and does nothing.) The exit code says what happened to your words: `0` delivered, `2` saved on this machine and not yet sent (it syncs on a later session start, and `wind sync` sends it now), `1` nothing saved.
 

@@ -24,7 +24,6 @@ Additional
   doctor     write  Capture diagnostics for a bug report
   mcp        write  Run the local OAuth MCP bridge or print its secret-free configuration
   open       read   Open this session's Wind Stream page — or any Wind Stream id — in the browser
-  surf       write  Deliberate with Wind Stream in your terminal
   sync       write  Deliver what is waiting to upload, or see why it is waiting
   trace      read   Inspect wind's system trace, or brief this seat's agent sessions
 
@@ -45,7 +44,7 @@ Setup and Coding Agent follow workflow order. Enterprise and Additional list com
 
 ## Global flags: `--tui` and `--no-tui`
 
-Any command, any position. wind decides once per run who is calling and renders accordingly: a person at a terminal gets a command's full-screen view where it has one (`wind surf`, `wind down`), while a coding agent's shell, CI, or a pipe gets the same command in plain text with the same receipts and exit codes. The decision reads the coding agent's own environment first (Claude Code marks its shells, attended or not), then `CI`, then whether stdin and stdout are a terminal — so a terminal opened inside an agent session still counts as the agent's. `--tui` opens the view where wind would not have (it still needs a real terminal to draw in; without one the command renders inline and says so), and `--no-tui` keeps a command in text at a terminal. Neither flag changes what a command records, and the two together are refused. The verdict a run took is on its systrace line (`wind trace`).
+Any command, any position. wind decides once per run who is calling and renders accordingly: a person at a terminal gets a command's full-screen view where it has one (`wind down`), while a coding agent's shell, CI, or a pipe gets the same command in plain text with the same receipts and exit codes. The decision reads the coding agent's own environment first (Claude Code marks its shells, attended or not), then `CI`, then whether stdin and stdout are a terminal — so a terminal opened inside an agent session still counts as the agent's. `--tui` opens the view where wind would not have (it still needs a real terminal to draw in; without one the command renders inline and says so), and `--no-tui` keeps a command in text at a terminal. Neither flag changes what a command records, and the two together are refused. The verdict a run took is on its systrace line (`wind trace`).
 
 ## wind up
 
@@ -61,14 +60,14 @@ wind up review --gh <pr-url|number> [<slug>] [--ws <ref>] [--agent <agent>]
 
 `wind up` opens work in one of three worlds: on a **release train** (`wind up <release> …`, the forms documented first below), **off the default branch** (`wind up feature …` / `wind up continue …`, [Feature sessions](#feature-sessions-feature-and-continue)), or **on a PR's head for review** (`wind up review …`, [Review sessions](#review-sessions-review)). Everything through worktree and manifest creation is the same across all three; then wind launches the selected coding agent. Review seats differ further; see the Review sessions caveat below.
 
-In release mode, `wind up` has two forms. `wind up <release>` just makes sure `release/<release>` exists — if it doesn't, wind creates it off the repo's default branch on the remote and pushes it (with a confirm prompt at an interactive terminal, or immediately with `--create`, which is what you need non-interactively — CI, scripts). Add a `<slug>` and it opens a session instead: wind creates a worktree off `release/<release>`, writes the session manifest into it, and launches the selected coding agent there. Claude Code enters `/windstream-connect`; Codex starts with `$windstream-connect`. Either connected path attaches to (or creates) the Wind Stream session behind the work.
+In release mode, `wind up` has two forms. `wind up <release>` just makes sure `release/<release>` exists — if it doesn't, wind creates it off the repo's default branch on the remote and pushes it (with a confirm prompt at an interactive terminal, or immediately with `--create`, which is what you need non-interactively — CI, scripts). Add a `<slug>` and it opens a session instead: wind creates a worktree off `release/<release>`, writes the session manifest into it, and launches the selected coding agent there. Claude Code enters `/windstream-connect`; Codex starts with `$windstream-connect`; Antigravity CLI (`agy`) launches `agy -i "/windstream"`. Every connected path attaches to (or creates) the Wind Stream session behind the work.
 
 - `<release>` — required. A concrete version, or one of the two aliases below. Resolves to `release/<release>`.
 - `<slug>` — optional. A short name for this piece of work; supplying it switches `wind up` into session mode. Omit it to just ensure the release branch exists (or, with an alias, to query it).
-- `--ws <ref>` — session mode only. Attach a specific, already-existing Wind Stream session instead of letting `/windstream-connect` create a new one.
+- `--ws <ref>` — session mode only. Attach a specific, already-existing Wind Stream session instead of letting `/windstream-connect` (or `/windstream`) create a new one.
 - `--gh <issue>` — session mode only. Record the GitHub issue this session is anchored to — the bare number (`94`) or a pasted issue URL, normalized to the number; it lands in the session manifest as `gh_issue`, where downstream tooling can pick it up (e.g. to stamp `Closes #N` on the session's PR). Structural check only — the issue isn't looked up on GitHub, so `wind up` works before the network does.
 - `--create` — create `release/<release>` non-interactively when it doesn't exist yet. At an interactive terminal wind asks first; this is the opt-in for when there's no one to ask.
-- `--agent <agent>` — launch `claude` or `codex` for this session. It overrides the preference set by `wind agent`; without either, wind defaults to Claude Code for backward compatibility.
+- `--agent <agent>` — launch `claude`, `codex`, or `agy` (`antigravity` aliases to `agy`) for this session. It overrides the preference set by `wind agent`; without either, wind defaults to Claude Code for backward compatibility.
 
 Don't have a name for the work yet? Leave the slug off and pass a binding flag: `wind up <release> --gh <issue>` (or `--ws <ref>`) fetches the referenced source's title and **proposes a session name** — confirm at the terminal and the session starts under it. Non-interactively wind never guesses: it prints the proposal and the exact re-run command instead. If no title is fetchable (offline, `gh` missing, unresolvable reference), wind says the flags went unused rather than dropping them silently.
 
@@ -136,32 +135,18 @@ The next-action command introduced in v0.3.9 has been removed. Git and PR state 
 
 ```bash
 wind agent
-wind agent claude|codex
+wind agent claude|codex|agy
 ```
 
-`wind agent` prints the coding agent that `wind up` launches when that command has no explicit `--agent` flag. Pass an agent name to set that preference. It is stored in `~/.windstream/config.json`; existing installs with no preference continue to use Claude Code. An invocation-level flag always wins, for example `wind up feature mcp-bridge --agent codex`.
+`wind agent` prints the coding agent that `wind up` launches when that command has no explicit `--agent` flag. Pass an agent name to set that preference (`antigravity` is accepted as an alias and normalized to `agy`). It is stored in `~/.windstream/config.json`; existing installs with no preference continue to use Claude Code. An invocation-level flag always wins, for example `wind up feature mcp-bridge --agent agy`.
 
-Claude Code keeps its named `/windstream-connect` launch. Codex (`codex`) receives the stored Wind token only in its child-process environment, then starts with `$windstream-connect`; selecting Codex with no stored Wind credential refuses up front — before any branch or worktree is created — with a pointer at `wind auth login`. After Codex exits, wind consumes the hook's trace-ready notification and uploads the durable spool; traces spooled without a bound Wind Stream session are named loudly (count and reason) rather than promised a retry no drain can deliver. A missing executable is reported as a launch failure, and `wind up` returns that agent process's exit code.
+Claude Code keeps its named `/windstream-connect` launch. Codex (`codex`) receives the stored Wind token only in its child-process environment, then starts with `$windstream-connect`; selecting Codex with no stored Wind credential refuses up front — before any branch or worktree is created — with a pointer at `wind auth login`. After Codex exits, wind consumes the hook's trace-ready notification and uploads the durable spool; traces spooled without a bound Wind Stream session are named loudly (count and reason) rather than promised a retry no drain can deliver.
 
-Antigravity is no longer supported as of v0.4.0. If it is your stored default, wind reports an unsupported-agent error; run `wind agent claude` or `wind agent codex`, then `wind setup`, to choose and configure a supported agent.
+Antigravity CLI (`agy`, `1.5.16+`) launches interactively with `agy -i "/windstream"` (no token in child env; MCP runs through the plugin's OAuth-only `wind mcp bridge`). During the session, `Stop` hooks notify wind's durable per-turn local sync server (`~/.windstream/sync-server/`); after `agy` exits, `wind up` flushes that worktree's pending sync entries and prints honest delivered/pending/held receipts before returning `agy`'s exit code. A missing executable is reported as a launch failure, and `wind up` returns that agent process's exit code.
 
-Changing the preference does not rewrite any agent configuration by itself. Run `wind setup` afterward to configure the newly selected integration. The Codex setup path touches only Codex's MCP, hooks, and skill; it does not modify Claude Code configuration.
+Changing the preference does not rewrite any agent configuration by itself. Run `wind setup` afterward to configure the newly selected integration. The Codex and Antigravity setup paths touch only their own configuration and never modify Claude Code configuration.
 
 Exit: 1 for an unsupported agent or if the preference file is malformed/unreadable/unwritable. Otherwise 0 after printing the current preference or durably replacing it while preserving any other config keys.
-
-## wind surf
-
-```bash
-wind surf [<topic>]
-```
-
-`wind surf` opens a full-screen conversation with Wind Stream, right in your terminal — deliberate about a topic any time, not just mid coding-session. Give it a topic and it either continues an existing Wind Stream conversation that matches, or starts a new one. Type `/exit` to leave and drop back to your shell (`/quit` also works, as a silent alias).
-
-- `<topic>` — optional. A short label for what you want to talk about.
-
-Bare `wind surf` (no topic) doesn't open the TUI yet — it prints a pointer to add one and returns.
-
-Exit: 1 if you're not authenticated (run `wind auth login` first), or with a usage line if you pass more than one argument or any flag (`wind surf` takes none). Bare `wind surf` isn't an error either — it exits 0 after printing the pointer. With a topic, `wind surf` exits 0 once you leave the TUI.
 
 ## wind down
 
@@ -171,7 +156,7 @@ wind down [--interview] [--inline] [--yes | --message <text> | --message-file <p
 
 `wind down` drafts a retrospective from this seat's own work — its own PRs and the agent sessions bound to this worktree, falling back to the branch's commits only when GitHub can't answer — and shows it with what wind verified and what it couldn't. On a review seat (one cut with `wind up review`), the draft says what the review found and never credits the reviewed PR's features to the seat. Then it asks *anything to add?* with three choices: **Down (record)**, **Add something**, **Cancel**. Choose Down to record it to the Wind Stream session this worktree is attached to, or Add something to type an addition (typing `down` there records it). No retrospective is recorded until you say `down`; Cancel (or `/exit`) records none, and the draft exchange stays on the session as context. You don't have to run it — the SessionEnd hook already returns a trace of the session to Wind Stream automatically when the coding session ends, `wind down` or not; running it adds your own account on top of that trace, it doesn't replace it.
 
-- `--interview` — the full free-form retrospective conversation (a full-screen exchange like `wind surf`, framed as a retrospective), which was the default before v0.4.0. Type `/exit` when you're done. It cannot be combined with `--yes`, `--message`, or `--message-file`: an interview has no single text to approve, and wind refuses the combination.
+- `--interview` — the full free-form retrospective conversation (a full-screen exchange framed as a retrospective), which was the default before v0.4.0. Type `/exit` when you're done. It cannot be combined with `--yes`, `--message`, or `--message-file`: an interview has no single text to approve, and wind refuses the combination.
 - `--inline` — render line by line instead of taking over the full screen. For running `wind down` inside another tool's own terminal (a Claude Code session, say), where a full-screen takeover would fight with the surrounding UI. Orthogonal to everything else: it picks how it's drawn, not what's generated.
 - `--yes` — record the generated draft without asking: no menu, it just writes. Unattended scripts only (CI). Never from an agent session, where the user approves with `down`.
 - `--message <text>` — record `<text>` exactly as the user approved it, for a short literal typed at your own terminal. To pipe text in, let the shell hand it over: `wind down --message "$(cat)"`. wind never treats the argument as a path, so a value that looks like a flag (`--message --yes`) or a bare `-` is refused up front rather than recorded as your words.
@@ -279,27 +264,44 @@ Exit (`replay`): 1 for bad arguments, a set that fails integrity, no target, a t
 
 ## wind factory
 
-GitHub build entry (requires a platform advertising `build.start`):
+Factory commands use your signed-in Wind Stream OAuth connection (`wind auth login`) and its selected organization (`wind auth use --organization <id>`). Explicit `WIND_TOKEN` remains supported for automation.
+
+GitHub build entry and managed Factory work (requires an entitled organization and a platform advertising the operation):
 
 ```bash
-wind factory build acme/app#123
-wind factory build acme/app#123 --json
+wind factory build acme/app#123 --dry-run
+wind factory build acme/app#123 [--base BRANCH] [--branch BRANCH] [--instructions TEXT] [--json]
 wind factory build https://github.com/acme/app/pull/456 --instructions 'Address the review'
-wind factory build status <build-id>
-wind factory build resume <build-id>
-wind factory build abort <build-id>
+wind factory build status <build-id> [--json]
+wind factory build resume <build-id> [--json]
+wind factory build abort <build-id> [--json]
+wind factory build retarget <build-id> --base <branch> [--branch <branch>] [--handoff <id>] [--json]
+wind factory signoff <session-id> --candidate-sha256 <sha256> [--branch BRANCH] [--base BRANCH] [--pr NUMBER|URL] [--draft] [--no-dco] [--ai-disclosure] [--no-supersede] [--dry-run] [--json]
+wind factory review <session-id>
+wind factory accept <session-id>
+wind factory operation <operation> <arguments-json>
 ```
 
 Build commands print a readable summary by default. Add `--json` to build, status,
-resume or abort for the complete, unchanged response object.
+resume, abort, retarget, or signoff for the complete, unchanged response object.
 
 The CLI saves a request ID before submission and reuses it for the same source,
 intent, identity and environment after a lost response. Use `--request-id <id>`
-to explicitly name separate intent. The returned build ID is shared by API, MCP
-and website. Accepted means durably recorded, not that execution has started;
+to explicitly name separate intent. The returned build ID is shared by platform, MCP,
+and CLI. Accepted means durably recorded, not that execution has started;
 repository readiness and existing owner plan approval still apply. Same-repository
 PRs continue from a pinned head; changed heads and unsupported fork continuation
 are refused explicitly. No command manufactures owner approval.
+
+`wind factory signoff` supports Wind Stream v2.6.0 human sign-off for local checkouts,
+forks, external OSS repositories, DCO `Signed-off-by:`, and local GPG/SSH signing.
+It fetches the verified candidate via `run.candidate` (and `/api/sessions/:id/factory/output`
+for patches over 256 KB), checks the SHA-256 against `--candidate-sha256`, requires interactive
+human confirmation (never `--yes`), commits with provenance trailers (`WS:`, `Factory-Run:`,
+`Factory-Attempt:`, `Candidate-SHA256:`), opens or attaches (`--pr`) a pull request, and
+records the sign-off idempotently via `run.signoff` (`mode: "local_cli"`).
+
+Embedded repository workflow lane (see [factory.md](factory.md)):
 
 
 ```bash
@@ -478,7 +480,7 @@ Exit: 1 with a usage line for bad arguments, if you're not inside a git repo, or
 wind setup [--binary <absolute path>] [--connection <id> --organization <id>]
 ```
 
-`wind setup` configures the coding agent selected by `wind agent`. After `wind auth login`, it registers the local OAuth MCP bridge using the installed wind binary. The registration contains only connection, organization and deployment references; credentials remain in wind's store. A single-organization connection needs no further choice. Prepared work uses its pinned connection even if the login default has changed. For a nondefault connection saved by `wind onboard`, pass both `--connection <id>`
+`wind setup` configures the coding agent selected by `wind agent`. After `wind auth login`, it registers the local OAuth MCP bridge using the installed wind binary. The registration contains only connection, organization and deployment references; credentials remain in wind's store. A single-organization connection needs no further choice. Prepared work uses its pinned connection even if the login default has changed. To configure a specific stored connection without changing the default, pass both `--connection <id>`
 and `--organization <id>` to setup. These select the approved OAuth bridge without
 changing the default connection or rebinding existing work. The organization must
 belong to that connection, and an existing worktree pin must match both identifiers.
@@ -487,10 +489,11 @@ Without explicit selection, multi-organization prepared work requires
 
 - **Claude Code (the compatibility default):** registers SessionStart/SessionEnd hooks, deploys `windstream-*` slash commands to `~/.claude/commands`, and registers the user-scoped Wind Stream MCP.
 - **Codex:** registers the Wind Stream MCP, installs lifecycle hooks in `~/.codex/hooks.json`, and deploys `$windstream-connect` to `~/.agents/skills/windstream-connect`. Codex requires a one-time review/trust action from `/hooks`; setup reports installation, not trust.
+- **Antigravity CLI (`agy 1.5.16+`):** deploys a self-contained native plugin under `~/.gemini/config/plugins/windstream/` containing `plugin.json`, an OAuth-only `mcp_config.json` (`wind mcp bridge` with `timeoutSeconds: 360`; never falls back to PAT MCP and writes zero secrets to disk), flat-array `hooks.json` (`agy-session-start` and `agy-stop`), and thin `/windstream` + `/windstream-connect` skill stubs delegating to `wind __internal skill`. Setup never mutates global `~/.gemini/config/`; it performs a read-only check of `~/.gemini/config/mcp_config.json` and warns with `agy mcp remove windstream` if a conflicting global entry exists.
 
-Re-running setup repairs the same bridge's binary location or Claude request timeout. It preserves existing remote/PAT registrations, custom execution settings, and registrations pinned to another connection or organization. To migrate those, explicitly remove or configure the existing `windstream` entry in the selected agent first, then re-run setup. Local/project Claude entries that shadow user configuration also require explicit repair. Setup does not silently replace authority. The Codex path never reads or writes Claude Code configuration.
+Re-running setup repairs the same bridge's binary location or Claude/Antigravity request timeout. It preserves existing remote/PAT registrations, custom execution settings, and registrations pinned to another connection or organization. To migrate those, explicitly remove or configure the existing `windstream` entry in the selected agent first, then re-run setup. Local/project Claude entries that shadow user configuration also require explicit repair. Setup does not silently replace authority. The Codex and Antigravity paths never read or write Claude Code configuration.
 
-Without an OAuth connection, setup retains its PAT flow: it reads or prompts for a token and registers the remote MCP (Codex uses an environment-backed bearer). That path also preserves an existing stdio bridge, including after OAuth logout. An unusable or missing pinned OAuth connection blocks MCP setup rather than falling back to PAT. `WIND_TOKEN` blocks automatic identity selection; unset it for OAuth setup or manage the PAT registration explicitly.
+Without an OAuth connection, Claude and Codex setup retain their PAT flow: setup reads or prompts for a token and registers the remote MCP (Codex uses an environment-backed bearer). Antigravity CLI plugin MCP is OAuth-only and requires `wind auth login` (PAT tokens are never written to `~/.gemini/config/plugins/windstream/mcp_config.json`). That path also preserves an existing stdio bridge, including after OAuth logout. An unusable or missing pinned OAuth connection blocks MCP setup rather than falling back to PAT. `WIND_TOKEN` blocks automatic identity selection; unset it for OAuth setup or manage the PAT registration explicitly.
 
 The OAuth readout describes cached credentials, not live authorization. It reports PAT readiness separately because REST commands, lifecycle uploads and `wind up`'s Codex launch preflight still require a PAT. OAuth setup does not open a sign-in browser. Run `wind auth login --token` separately when those PAT-dependent operations are needed.
 
@@ -506,6 +509,7 @@ Exit: always 0. A missing precondition (git not installed, `gh` not authenticate
 wind auth login [--no-browser] [--organization <id>]
 wind auth status [--connection <id>]
 wind auth use [--connection <id>] [--organization <id>]
+wind auth reconnect --agent codex [--config-home <path>] [--connection <id>] [--no-browser]
 wind auth logout [--connection <id>] [--local]
 wind auth <login|status|logout> --token
 ```
@@ -515,6 +519,14 @@ OAuth login uses the deployment selected by `WIND_HOST` and its advertised devic
 One approved organization is selected automatically for new work. An originally multi-org grant requires an explicit organization ID, even after narrowing to one remaining organization. In a prepared worktree, login pins a non-secret connection/organization reference only when no binding exists. Existing work keeps its binding; `auth use` explicitly changes it after validating current authorization. A new login preserves old grants for existing work; select their connection ID when revoking them.
 
 `status` reports cached identity and expiry information, not a claim of live authorization. The bridge checks live identity before use and renews near expiry. Successful refresh replaces both tokens and the updated 30-day inactivity deadline. If renewal may have been consumed but its result is unknown, wind requires reconnect rather than reusing the old secret. No business operation is automatically replayed.
+
+`reconnect --agent codex` repairs a prepared worktree and its selected Codex OAuth bridge together. It verifies the same Wind Stream account, deployment and organization, then initializes MCP and discovers tools before changing either binding. It reuses an eligible saved connection; `--connection` resolves multiple candidates. When a new grant is needed, a human terminal opens the OAuth journey (`--no-browser` prints the address instead). An agent invocation never waits for browser sign-in. OAuth defaults, other worktrees and other agent configurations remain unchanged.
+
+`wind up` records the selected Codex configuration home and, when readable, its registered OAuth authority. A wrapper such as `config8 wind up v1.1.1 slug-111` therefore retains its `CODEX_HOME` scope in `agent_context`, independently of Wind Stream identity. Reconnect uses that saved scope when a resumed shell has no `CODEX_HOME`. A conflicting environment requires explicit `--config-home`; it never silently falls back to the primary Codex configuration. Legacy manifests use the inherited home (or Codex's default when unset) and gain the saved scope after reconnect. Run the command in the prepared worktree, including from a subdirectory.
+
+A registered Codex OAuth bridge can launch through `wind up` without a separate PAT. Its credentials stay in the bridge's secure store; the launcher does not export an OAuth token to the agent environment. REST and hook operations retain their own credential requirements.
+
+Reconnect changes only the connection argument of an existing Wind OAuth registration, preserving comments, timeouts and other settings. It refuses remote/PAT registrations, project overrides that select a different bridge, custom execution environments, and shared/symlinked config files. An interrupted update retains a non-secret recovery record: rerun the same command to finish it. Success means credentials, tool discovery and local bindings were verified; **restart or resume Codex with the same configuration** to load its tools. Reconnect does not restart a running agent. This command currently supports Codex configurations; it does not repair Claude Code or Antigravity registrations.
 
 `logout` attempts whole-grant revocation and then removes local credentials. It reports an unconfirmed remote outcome and exits 1 if the server cannot confirm revocation. `--local` deliberately removes only local credentials. Other grants and PATs are unaffected.
 
@@ -535,7 +547,7 @@ wind mcp config [--connection <id>] [--organization <id>] [--host <origin>]
 wind mcp bridge [--connection <id>] [--organization <id>] [--host <origin>]
 ```
 
-`config` prints a secret-free local stdio MCP entry containing `command` and `args`. Add that entry to your MCP host's local-server configuration, or use `wind setup` for the selected Claude Code or Codex integration. It pins the connection, organization and host; it contains no access or refresh credential.
+`config` prints a secret-free local stdio MCP entry containing `command` and `args`. Add that entry to your MCP host's local-server configuration, or use `wind setup` for the selected Claude Code, Codex, or Antigravity CLI integration. It pins the connection, organization and host; it contains no access or refresh credential.
 
 `bridge` runs one stdio-to-Streamable-HTTP connection for the agent session. It uses wind's shared credential provider, keeps stdout exclusively for MCP, adds the pinned organization to tool calls and rejects a conflicting explicit organization. It refuses redirects and does not automatically replay failed requests. An explicit `WIND_TOKEN` makes this OAuth bridge refuse, so it cannot silently substitute a stored identity for automation authority. Use the existing PAT MCP transport for that case.
 
@@ -550,7 +562,7 @@ wind doctor --installations [--json]
 
 `wind doctor` captures a diagnostics bundle for a bug report: platform, whether the token, MCP registration, deployed commands, and hooks are actually present — probed live, not cached — plus Claude Code and git/`gh` readiness. It writes the bundle as JSON to your home directory and prints the same grouped readiness readout `wind setup` does, so you can read the diagnosis without opening the file. Secrets are redacted in the written file — share it freely on a bug report.
 
-For OAuth, doctor reports cached connection selection and inspects the Claude bridge's pinned configuration without changing it. Authorization is checked when the bridge connects; doctor does not claim the stored grant is still authorized. Its PAT status remains a separate REST credential check. Doctor remains Claude-oriented; Codex setup reports its own registration readiness.
+For OAuth, doctor reports cached connection selection and inspects the Claude bridge's pinned configuration without changing it. Authorization is checked when the bridge connects; doctor does not claim the stored grant is still authorized. Its PAT status remains a separate REST credential check. **Deprecation note:** `wind doctor` remains Claude-oriented and is a deprecation candidate (not extended for Antigravity CLI). For Codex and Antigravity CLI diagnostics, use `wind setup`, `wind status`, `wind auth status`, and `wind trace` (and `agy plugin validate ~/.gemini/config/plugins/windstream --strict` for the Antigravity plugin).
 
 `wind doctor --installations` runs only the installation inventory: no credential access, network calls, diagnostics bundle, or configuration changes. It distinguishes the running executable from the first executable found on PATH, follows aliases to identify distinct copies, and reports broken candidates. It also checks common native/Homebrew installation locations; it is not an exhaustive filesystem search and cannot inspect shell aliases or functions. `--json` emits one `wind.installations/1` document.
 
@@ -566,7 +578,7 @@ Exit: always 0.
 wind status [--json]
 ```
 
-`wind status` reports readiness of the coding tools wind knows how to launch — Claude Code and Codex: whether each is installed, signed in, and its version. It's distinct from `wind setup`'s readout (wind's own connection to the selected agent — hooks, MCP, command/skill) and from `wind doctor`'s Claude-oriented diagnostics bundle (a captured, shareable snapshot for a bug report) — `status` is a quick, live probe of the tools themselves.
+`wind status` reports readiness of the coding tools wind knows how to launch — Claude Code, Codex, and Antigravity CLI (`agy`): whether each is installed, signed in, and its version. Because `agy` does not expose a CLI auth-status probe, `wind status` reports Antigravity CLI honestly as `Installed (<version>) — auth not verifiable from CLI` (and sets `"auth_state": "unverified"` in `--json`). It's distinct from `wind setup`'s readout (wind's own connection to the selected agent — hooks, MCP, command/skill/plugin) and from `wind doctor`'s Claude-oriented diagnostics bundle (a deprecation candidate) — `status` is a quick, live probe of the tools themselves.
 
 - `--json` — the same facts as one document instead of the readout, for a script or a coding agent:
 
@@ -611,7 +623,8 @@ Exit: 0, or 1 for help on a command that doesn't exist (`wind help bogus` — th
 
 These are normally run *for* you — wind's own hooks invoke `wind hook`, and the selected agent's connect command or skill runs `wind bind` — though `bind` and `trace` are ordinary commands you can also type yourself (they appear under Additional in the index for that reason; `hook` doesn't). `wind trace` in particular is genuinely useful to reach for when you want to see what a run actually did.
 
-- **`wind hook <session-start|session-end|session-end-spool|drain>`** — invoked by the lifecycle hooks `wind setup` registers. Reads the hook's JSON off stdin; at session start, when the worktree has a manifest, writes the session binding and emits an orientation block to stdout (the manifest contents and two Verify lines for the current branch and working directory) so every agent session starts with its Wind Stream context in view — without a manifest, session start does nothing. Only the manifest fields wind recognizes are relayed, and their values pass the same secret-redaction as wind's traces; anything dropped or unrenderable is called out in the block itself (a count, never the raw content), with the details in `wind trace`. Claude's `session-end` uploads within its hook budget or spools on failure. Codex's internal `session-end-spool` performs no network work: it durably spools, writes a trace-ready marker, and returns within Codex's three-second ceiling; the parent `wind up` process drains the spool after Codex exits. Always exits 0 — a lifecycle hook must never crash your coding session, so every internal failure is swallowed rather than surfaced as a nonzero exit. `wind hook --selftest` runs a quick manual check instead (git, manifest, token, API reachability) and prints `[ok]`/`[FAIL]` lines — the one case here that exits 1, if a check fails. At session start it also spawns one detached, lock-guarded `wind hook drain` child — also plumbing, spawned automatically, never something you run yourself — that flushes every kind waiting in the home-level spool queues (`~/.windstream/spools/`; [`wind sync`](#wind-sync) is the command form of the same queue). No upload happens inside a hook budget, so a trace post at API scale and a conversation reply at LLM latency both finish without delaying your session.
-- **`wind bind <ws_session_id> [--url <url>]`** — run by `/windstream-connect` once it has resolved (or created) the Wind Stream session for this worktree, to persist that id — and optionally its URL — into `.session-state.json`. The ref is normalized at this boundary: `session-<id>` passes through, a pasted session URL has its id extracted, and a bare id gets the prefix — anything else is refused, naming the three shapes, so a ref that can't be read is caught here rather than becoming an upload that silently goes nowhere. What lands in the manifest is always the canonical `session-<id>`. In a feature session it also re-checks the branch name against origin and may print a non-fatal warning (see [Feature sessions](#feature-sessions-feature-and-continue)); the exit code is unaffected either way. Exits 1 with a usage line for bad arguments, or if there's no manifest here yet (run `wind up` first); 0 on success.
+- **`wind hook <session-start|session-end|session-end-spool|agy-session-start|agy-stop|drain>`** — invoked by the lifecycle hooks `wind setup` registers. Reads the hook's JSON off stdin; at session start, when the worktree has a manifest, writes the session binding and emits an orientation block to stdout (the manifest contents and two Verify lines for the current branch and working directory) so every agent session starts with its Wind Stream context in view — without a manifest, session start does nothing. Only the manifest fields wind recognizes are relayed, and their values pass the same secret-redaction as wind's traces; anything dropped or unrenderable is called out in the block itself (a count, never the raw content), with the details in `wind trace`. Claude's `session-end` uploads within its hook budget or spools on failure. Codex's internal `session-end-spool` performs no network work: it durably spools, writes a trace-ready marker, and returns within Codex's three-second ceiling; the parent `wind up` process drains the spool after Codex exits. Antigravity's `agy-session-start` and `agy-stop` honor `agy`'s strict JSON stdout contract (always printing valid JSON — `{ injectSteps: ... }` on manifest orientation, `{}` on skip or error — and reading `input.cwd` rather than the plugin directory): `agy-session-start` writes the binding and warms wind's durable local sync server (`~/.windstream/sync-server/`), and `agy-stop` sends a `<250ms` local-only Unix socket notify when a turn completes (`!continuationActive`) so the sync server uploads per turn asynchronously; `wind up` flushes pending worktree entries on exit. Always exits 0 — a lifecycle hook must never crash your coding session, so every internal failure is swallowed rather than surfaced as a nonzero exit. `wind hook --selftest` runs a quick manual check instead (git, manifest, token, API reachability) and prints `[ok]`/`[FAIL]` lines — the one case here that exits 1, if a check fails. At session start it also spawns one detached, lock-guarded `wind hook drain` child — also plumbing, spawned automatically, never something you run yourself — that flushes every kind waiting in the home-level spool queues (`~/.windstream/spools/`; [`wind sync`](#wind-sync) is the command form of the same queue). No upload happens inside a hook budget, so a trace post at API scale and a conversation reply at LLM latency both finish without delaying your session.
+- **`wind __internal <skill|sync-server>`** — hidden machine-invoked plumbing (omitted from `wind --help`). `wind __internal skill [--connect]` dynamically renders harness-aware, manifest-aware Wind Stream guidance for the `/windstream` and `/windstream-connect` skill stubs (detecting `ANTIGRAVITY_AGENT=1`, prepared worktrees vs bare self-service directories, and exact MCP tool names). `wind __internal sync-server` runs the single-owner durable local sync server daemon (`~/.windstream/sync-server/`, exclusive SQLite lock + Unix domain socket + durable SQLite ledger), auto-started on demand by `agy-session-start` / `agy-stop` / `wind up` and idling out cleanly when no pending work remains.
+- **`wind bind <ws_session_id> [--url <url>]`** — run by `/windstream`, `/windstream-connect`, or `$windstream-connect` once it has resolved (or created) the Wind Stream session for this worktree, to persist that id — and optionally its URL — into `.session-state.json`. The ref is normalized at this boundary: `session-<id>` passes through, a pasted session URL has its id extracted, and a bare id gets the prefix — anything else is refused, naming the three shapes, so a ref that can't be read is caught here rather than becoming an upload that silently goes nowhere. What lands in the manifest is always the canonical `session-<id>`. In a feature session it also re-checks the branch name against origin and may print a non-fatal warning (see [Feature sessions](#feature-sessions-feature-and-continue)); the exit code is unaffected either way. Exits 1 with a usage line for bad arguments, or if there's no manifest here yet (run `wind up` first); 0 on success.
 - **`wind trace [--run <id>] [--json]`** — inspect wind's own trace output: the events each `wind` invocation logs while it runs. Bare `wind trace` prints the most recent run, pretty-printed; `--run <id>` picks an older one by matching its filename; `--json` prints raw JSON lines instead of the pretty form. Exits 0, or 1 if `--run <id>` matches nothing or an unknown flag is passed.
-- **`wind trace brief`** — print the extract of the agent sessions bound to this worktree: your own messages, Wind Stream and peer turns, and the agent's last message per turn, with terminal escapes stripped. It ends with a footer counting the sessions read and not read (a session with no recorded transcript counts as not read); with nothing bound it says so. Takes no flags. Exits 0, or 1 if given an argument.
+- **`wind trace brief`** — print the extract of the agent sessions bound to this worktree (Claude Code and Antigravity CLI transcripts): your own messages, Wind Stream and peer turns, and the agent's last message per turn, with terminal escapes stripped. It ends with a footer counting the sessions read and not read (a session with no recorded transcript counts as not read); with nothing bound it says so. Takes no flags. Exits 0, or 1 if given an argument.

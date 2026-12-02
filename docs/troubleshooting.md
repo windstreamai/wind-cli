@@ -26,15 +26,24 @@ Codex requires explicit trust for installed lifecycle hooks. Without it, the cod
 
 Fix: open `/hooks` in Codex, review and trust the Wind SessionStart/SessionEnd handlers, then resume or start the worktree again. If the hooks are trusted but the note persists, inspect `wind trace`; any successfully written trace remains safe under `~/.windstream/spools/traces/` for a later SessionStart retry.
 
+## `windstream` plugin conflict or missing `/windstream` in Antigravity CLI (`agy`)
+
+Antigravity CLI setup installs a self-contained plugin under `~/.gemini/config/plugins/windstream/` with an OAuth-only `wind mcp bridge` (`timeoutSeconds: 360`), `SessionStart`/`Stop` hooks, and `/windstream` + `/windstream-connect` skills. It never modifies your global `~/.gemini/config/mcp_config.json`, and it requires an OAuth login (`wind auth login`).
+
+Fix:
+- Run `wind auth login`, then `wind agent agy`, then `wind setup` from the installed `wind` binary.
+- Validate the generated plugin with `agy plugin validate ~/.gemini/config/plugins/windstream --strict`.
+- If `wind setup` warns about a conflicting global `windstream` MCP entry in `~/.gemini/config/mcp_config.json`, run `agy mcp remove windstream` so the plugin's OAuth bridge does not collide with a global server.
+
 ## `wind -v` shows an unexpected version
 
 If `wind -v` (or `wind --version`) doesn't print the version you just installed, another `wind` earlier on your `PATH` is shadowing the one you meant to run — the most common trap right after an update.
 
 Fix: find every `wind` on `PATH` — `which wind` (macOS / Linux) or `where wind` (Windows) — and remove or reorder so the one you just installed wins. On macOS, always install with `sudo install` onto a fresh path rather than overwriting the binary in place; a running binary replaced in place is killed by macOS. See the fresh-inode note under [Install → Notes](install.md#notes). On Windows, a running `wind.exe` can't be overwritten at all — rename it, move the new build in, then delete the old one; see the rename-then-replace steps under [Install (Windows) → 1. Install the binary](install-windows.md#1-install-the-binary).
 
-## Terminal garbled or not restored after `wind surf` / `wind down`
+## Terminal garbled or not restored after `wind down`
 
-`wind surf` and `wind down` are full-screen, raw-mode terminal UIs. They render and restore cleanly on ConPTY (Windows Terminal, modern PowerShell, any macOS/Linux terminal) but not reliably on a legacy console host (`conhost` on older Windows setups) — the screen can come back garbled, or the prompt can stay in raw mode after you leave.
+`wind down` uses a full-screen, raw-mode terminal UI. It renders and restores cleanly on ConPTY (Windows Terminal, modern PowerShell, any macOS/Linux terminal) but not reliably on a legacy console host (`conhost` on older Windows setups) — the screen can come back garbled, or the prompt can stay in raw mode after you leave.
 
 Fix: run wind from Windows Terminal instead of legacy `conhost`. Any of `/exit`, `Ctrl-C`, or `Ctrl-D` should leave the TUI and restore your terminal cleanly — if one leaves it stuck, try another. See [Install (Windows) → Notes](install-windows.md#notes) and [During the work](getting-started.md#during-the-work).
 
@@ -52,6 +61,7 @@ Fix: set `WIND_HOST` to your Wind Stream host, then re-run `wind setup` so the M
 
 ## Still stuck?
 
-- `wind doctor` — writes the existing Claude-oriented diagnostics bundle to a file for a bug report. For Codex, pair `wind status`, `codex mcp list`, `/hooks`, and `wind trace` until doctor gains an agent-specific view. Secrets are redacted in the bundle. See [wind doctor](commands.md#wind-doctor).
+- `wind setup`, `wind status`, `wind auth status`, and `wind trace` — the primary cross-agent diagnostics for Claude Code, Codex, and Antigravity CLI (plus `agy plugin validate ~/.gemini/config/plugins/windstream --strict` for Antigravity CLI, or `codex mcp list` and `/hooks` for Codex).
+- `wind doctor` — legacy Claude-oriented diagnostics bundle (deprecation candidate; not extended for Antigravity CLI). Secrets are redacted in the bundle. See [wind doctor](commands.md#wind-doctor).
 - `wind hook --selftest` — checks the session-hook path end to end (git, manifest, token, API reachability) and prints `[ok]`/`[FAIL]` per check. See [Plumbing](commands.md#plumbing).
 - Still no luck: **success@windstream.ai**.

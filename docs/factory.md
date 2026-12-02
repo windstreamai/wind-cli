@@ -1,5 +1,16 @@
 # wind factory
 
+Wind Factory spans two surfaces:
+
+1. **Managed Platform Factory (`wind factory build|review|accept|signoff|operation`)** — runs on Wind Stream's shared operation contract using your signed-in OAuth connection (`wind auth login`) and selected organization:
+   - `wind factory build <owner/repo#number|url> [--dry-run] [--base BRANCH] [--branch BRANCH]` — preview or start a durable build.
+   - `wind factory build status|resume|abort|retarget <build-id>` — inspect, resume, abort, or retarget an unstarted build.
+   - `wind factory review|accept <session-id>` — review plans and accept results through an approved native capture host.
+   - `wind factory signoff <session-id> --candidate-sha256 <sha256>` — verify a completed candidate locally, review and confirm interactively, commit under your git identity (DCO/GPG) with provenance trailers, open or attach (`--pr`) a PR, and record human sign-off (`run.signoff`, `mode: "local_cli"`).
+2. **Embedded Repository Lane (`wind factory install|intake|dispatch|sweep|gate-sweep|...`)** — the self-contained GitHub Actions workflow lane described below.
+
+## Embedded repository lane
+
 A Wind Stream brief becomes a gated, evidenced pull request handed to a reviewer, with no one in the loop until the review.
 
 You decide what to build in a Wind Stream session titled `FACTORY: …`, or you label an existing issue `factory-build` and `sprint-ready` (with its session on a visible `Wind Stream session: session-…` line). The factory takes it from there: a GitHub issue, a Copilot cloud agent started against the repository's `factory-build` branch, CI lifted and the agent nudged when it stalls, a verdict from the brief session on every pushed head (`VERDICT: OK` or `VERDICT: BLOCK — reason`, posted as `@copilot` so the agent reconciles), and finally one handoff comment per green, gate-OK head: the hold table of the checks the brief names, the no-human proof from GitHub's own event record, the `factory-ready` label, and a review request. A person merges. The receipt and the executor trace land in the session on close. The session is the ledger: brief, verdicts, and receipt all live in it.

@@ -1,12 +1,12 @@
 # Install wind (macOS / Linux)
 
-`wind` is the Wind Stream CLI. Instead of launching your coding tool directly, you run `wind up` — it prepares the worktree and session manifest, then launches your selected coding agent. Claude Code and Codex have connected MCP, connect, and trace-return paths. Once you're installed and connected, [Getting started](getting-started.md) walks through the full loop.
+`wind` is the Wind Stream CLI. Instead of launching your coding tool directly, you run `wind up` — it prepares the worktree and session manifest, then launches your selected coding agent. Claude Code, Codex, and Antigravity CLI (`agy 1.5.16+`) have connected MCP, connect, and trace-return paths. Once you're installed and connected, [Getting started](getting-started.md) walks through the full loop.
 
 > On Windows? See [install-windows.md](install-windows.md).
 
 ## Prerequisites
 
-- Claude Code or Codex CLI installed and signed in
+- Claude Code, Codex CLI, or Antigravity CLI (`agy 1.5.16+`) installed and signed in
 - `git`, and `gh` (the GitHub CLI) authenticated — used by `wind up` to work with your repos on GitHub; public binary downloads do not require a GitHub login
 - A Wind Stream account with MCP access (token generated in step 2)
 
@@ -107,11 +107,11 @@ Installing the binary doesn't connect it to Wind Stream — `wind setup` does:
 
 ```bash
 wind auth login
-wind agent codex   # only if Codex should be the default; Claude is the fallback
+wind agent codex   # or `wind agent agy` (`antigravity` alias); Claude is the fallback
 wind setup
 ```
 
-Run `wind auth login` first: the terminal shows an address and a code, and you approve access in the browser. `wind setup` then registers a local Wind Stream MCP bridge for the selected agent, with no credential in the agent configuration, and uses the Codex-specific path when Codex is selected; otherwise it preserves the existing Claude setup. For Claude Code it also registers hooks and deploys the `windstream-*` slash commands; restart Claude Code afterward. For Codex it installs hooks and deploys `$windstream-connect` without changing Claude configuration; launch Codex once, open `/hooks`, and trust the Wind hooks when prompted. The hooks and uploads still use a token in this release: generate one in Wind Stream under **Settings → API Tokens** and store it with `wind auth login --token`.
+Run `wind auth login` first: the terminal shows an address and a code, and you approve access in the browser. `wind setup` then registers a local Wind Stream MCP bridge for the selected agent, with no credential in the agent configuration. For Claude Code it also registers hooks and deploys the `windstream-*` slash commands; restart Claude Code afterward. For Codex it installs hooks and deploys `$windstream-connect` without changing Claude configuration; launch Codex once, open `/hooks`, and trust the Wind hooks when prompted. For Antigravity CLI (`agy`), it deploys a native plugin under `~/.gemini/config/plugins/windstream/` (OAuth-only `wind mcp bridge` with `timeoutSeconds: 360`, `SessionStart`/`Stop` lifecycle hooks, and `/windstream` + `/windstream-connect` skills backed by `wind __internal skill`) without touching global `~/.gemini/config/`, and warns if a conflicting global `windstream` MCP entry exists. The hooks and uploads still use a token in this release: generate one in Wind Stream under **Settings → API Tokens** and store it with `wind auth login --token`.
 
 ## 3. Verify
 
@@ -120,6 +120,7 @@ wind hook --selftest    # [ok] lines
 wind status             # readiness of installed coding tools
 claude mcp list         # Claude: windstream → ✓ (connected)
 codex mcp list          # Codex: windstream is enabled with bearer env WINDSTREAM_TOKEN
+agy plugin validate ~/.gemini/config/plugins/windstream --strict   # Antigravity CLI plugin check
 ```
 
 `wind setup` itself prints a readiness readout when it runs — every line should show a green ✓.
@@ -130,8 +131,7 @@ From a repo with a `release/<version>` branch, start a connected session:
 
 ```bash
 wind up <release> <slug>   # worktree off release/<release> + a connected agent session
-wind agent codex           # make Codex the default launcher; re-run wind setup after changing it
-wind surf <topic>          # deliberate with Wind Stream in your terminal, any time
+wind agent claude|codex|agy # change the default launcher; re-run wind setup after changing it
 wind down                  # capture the retrospective for the session
 ```
 
