@@ -272,13 +272,16 @@ GitHub build entry and managed Factory work (requires an entitled organization a
 wind factory build acme/app#123 --dry-run
 wind factory build acme/app#123 [--base BRANCH] [--branch BRANCH] [--instructions TEXT] [--json]
 wind factory build https://github.com/acme/app/pull/456 --instructions 'Address the review'
+wind factory build list [--state STATE] [--repo OWNER/REPO] [--limit N] [--json]
 wind factory build status <build-id> [--json]
 wind factory build resume <build-id> [--json]
 wind factory build abort <build-id> [--json]
 wind factory build retarget <build-id> --base <branch> [--branch <branch>] [--handoff <id>] [--json]
+wind factory review <id>… [--json]
+wind factory approve <id>… [--propose | --confirm --input TEXT] [--fallback ID… | --no-fallbacks] [--json]
+wind factory revise <id> --message TEXT [--propose | --confirm --input TEXT] [--json]
+wind factory accept|close|restart <id>… [--propose | --confirm --input TEXT] [--json]
 wind factory signoff <session-id> --candidate-sha256 <sha256> [--branch BRANCH] [--base BRANCH] [--pr NUMBER|URL] [--draft] [--no-dco] [--ai-disclosure] [--no-supersede] [--dry-run] [--json]
-wind factory review <session-id>
-wind factory accept <session-id>
 wind factory operation <operation> <arguments-json>
 ```
 

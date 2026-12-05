@@ -2,10 +2,11 @@
 
 Wind Factory spans two surfaces:
 
-1. **Managed Platform Factory (`wind factory build|review|accept|signoff|operation`)** — runs on Wind Stream's shared operation contract using your signed-in OAuth connection (`wind auth login`) and selected organization:
+1. **Managed Platform Factory (`wind factory build|review|approve|revise|accept|close|restart|signoff|operation`)** — runs on Wind Stream's shared operation contract using your signed-in OAuth connection (`wind auth login`) and selected organization:
    - `wind factory build <owner/repo#number|url> [--dry-run] [--base BRANCH] [--branch BRANCH]` — preview or start a durable build.
+   - `wind factory build list [--state STATE] [--repo OWNER/REPO] [--limit N] [--json]` — list recent Factory builds across your organization.
    - `wind factory build status|resume|abort|retarget <build-id>` — inspect, resume, abort, or retarget an unstarted build.
-   - `wind factory review|accept <session-id>` — review plans and accept results through an approved native capture host.
+   - `wind factory review <id>…` and `wind factory approve|revise|accept|close|restart <id>…` — inspect plans and run human-confirmed owner lifecycle transitions across 1–20 build or session IDs (`--propose` / `--confirm --input TEXT`, interactive terminal confirmation, or native capture host; `--yes` is refused).
    - `wind factory signoff <session-id> --candidate-sha256 <sha256>` — verify a completed candidate locally, review and confirm interactively, commit under your git identity (DCO/GPG) with provenance trailers, open or attach (`--pr`) a PR, and record human sign-off (`run.signoff`, `mode: "local_cli"`).
 2. **Embedded Repository Lane (`wind factory install|intake|dispatch|sweep|gate-sweep|...`)** — the self-contained GitHub Actions workflow lane described below.
 
