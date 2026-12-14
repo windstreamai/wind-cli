@@ -21,6 +21,8 @@ wind setup
 
 See the [coding agent setup guide](docs/agents.md) for agent-specific notes and verification.
 
+Try [`wind run`](docs/commands.md#wind-run) with the [afc companion](https://github.com/windstreamai/afc). `wind run demo` runs an offline task without a model key. [Farm, Trail, Tri and managed execution](docs/commands.md#experimental-commands) require `WIND_EXPERIMENTAL=1`.
+
 ## Install
 
 **macOS / Linux (Homebrew)** — available once the distribution repos are public:
@@ -42,7 +44,7 @@ MCP, `windstream-*` commands).
 
 ## Docs
 
-Full documentation lives in [docs/](docs/README.md) — install, getting started, the command reference, and troubleshooting.
+See [docs/](docs/README.md) for installation, getting started and the command reference. and troubleshooting.
 
 ## License
 

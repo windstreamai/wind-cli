@@ -63,13 +63,16 @@ wind setup
 
 To target a specific stored connection without changing the default, pass paired
 `--connection CONNECTION_ID --organization ORGANIZATION_ID` flags to `wind setup`.
-Setup updates only the selected agent integration and Wind's default agent
-preference; it does not change worktree bindings or write credentials into agent
-configuration files.
+Setup configures the selected agent integration. OAuth credentials stay in
+Wind's protected store and worktree bindings remain unchanged.
 
-Read setup's warnings: exit code zero alone is not success. Preserve conflicting
-registrations and explain the supported repair before replacing anything. In
-Codex, have the person review/trust Wind hooks from `/hooks` when requested. In
+Use `wind setup --json` for noninteractive setup. Check `mcp.status` and
+`hooks_installed` separately. Preserve conflicting registrations. For a Codex
+connection conflict with `mcp.repair` set to `available`, confirm the intended
+profile in `mcp.config_home`. With approval, run `wind setup --repair-connection --json`
+in the same directory and profile with the same connection and organization flags.
+This verifies live access and keeps tool approvals. Removing and re-adding the
+server discards them. Have the person review Wind hooks in Codex with `/hooks`. In
 Antigravity CLI, if setup reports a conflicting global `windstream` MCP entry in
 `~/.gemini/config/mcp_config.json`, have the person run `agy mcp remove windstream`
 so the plugin's OAuth bridge is used cleanly.

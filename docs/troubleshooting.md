@@ -41,6 +41,18 @@ If `wind -v` (or `wind --version`) doesn't print the version you just installed,
 
 Fix: find every `wind` on `PATH` — `which wind` (macOS / Linux) or `where wind` (Windows) — and remove or reorder so the one you just installed wins. On macOS, always install with `sudo install` onto a fresh path rather than overwriting the binary in place; a running binary replaced in place is killed by macOS. See the fresh-inode note under [Install → Notes](install.md#notes). On Windows, a running `wind.exe` can't be overwritten at all — rename it, move the new build in, then delete the old one; see the rename-then-replace steps under [Install (Windows) → 1. Install the binary](install-windows.md#1-install-the-binary).
 
+## `wind run` requires a newer afc
+
+Wind checks for afc v0.6.1 or later before starting an LM Studio task or requesting an AI Gateway run or a managed sandbox. An older companion can receive HTTP 400 on the final LM Studio request after running a command. If the version check fails, Wind stops before starting the task or requesting a lease.
+
+Follow the [afc install instructions](commands.md#wind-run) and check `afc --version`. If the path in the error points to an older copy, set `WIND_AFC_BIN` to the absolute path of the new binary.
+
+## An interrupted or failed `wind run --worktree`
+
+Start at the Git repository root. Use afc v0.6.1 or later for LM Studio or a Wind-managed lease. Other worktree runs require afc v0.6.0 or later. On macOS and Linux, give Wind time to finish after Ctrl-C. AFC records cancellation and releases its claim before Wind requests an aborted settlement for a connected run.
+
+If you saved the run with `--output-dir`, check `wind run inspect <run.json> --quiet` before retrying. If the snapshot shows `worktree.application` as `applied` with a `worktree.cleanup_error`, the parent already has the patch. Retry cleanup only.
+
 ## Terminal garbled or not restored after `wind down`
 
 `wind down` uses a full-screen, raw-mode terminal UI. It renders and restores cleanly on ConPTY (Windows Terminal, modern PowerShell, any macOS/Linux terminal) but not reliably on a legacy console host (`conhost` on older Windows setups) — the screen can come back garbled, or the prompt can stay in raw mode after you leave.

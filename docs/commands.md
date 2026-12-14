@@ -16,6 +16,7 @@ Setup
 Coding Agent
   agent      write  Show or set the default coding agent
   up         write  Open or create a session on a release or feature branch
+  run        write  Run bounded coding tasks with afc
   down       write  Write a retrospective for this session
 
 Additional
@@ -38,9 +39,9 @@ Global flags (any position)
 Effect column: read  leaves nothing behind · write  records, queues, or changes something (details on each command's --help)
 ```
 
-Run `wind` with no arguments, `--help`, `-h`, or `help` to print the index. The example above shows signed-out help. For plan-limited commands, Wind checks the grants of the organization associated with your REST credential. This applies to the index, individual help pages and command suggestions. Each command's usage grammar and flags live on its own help page: `wind <command> --help` (or `-h`, or `wind help <command>`). An unrecognized command prints `unknown command: <cmd>` followed by the index, and exits 1. `wind hook` is deliberately absent from the index — it's [plumbing](#plumbing), invoked by coding-agent lifecycle hooks — but `wind help hook` still documents it.
+Run `wind` with no arguments, `--help`, `-h`, or `help` to print the index. The example above shows signed-out help with [experimental commands](#experimental-commands) disabled. For plan-limited commands, Wind checks the grants of the organization associated with your REST credential. This applies to the index, individual help pages and command suggestions. Each command's usage grammar and flags live on its own help page: `wind <command> --help` (or `-h`, or `wind help <command>`). An unrecognized command prints `unknown command: <cmd>` followed by the index, and exits 1. `wind hook` is deliberately absent from the index — it's [plumbing](#plumbing), invoked by coding-agent lifecycle hooks — but `wind help hook` still documents it.
 
-Setup and Coding Agent follow workflow order. Enterprise and Additional list commands alphabetically. Factory and Enterprise appear when your credential grants access to a command in that section.
+Setup and Coding Agent follow workflow order. Enterprise, Additional, and Experimental list commands alphabetically. Factory and Enterprise appear when your credential grants access to a command in that section.
 
 ## Global flags: `--tui` and `--no-tui`
 
@@ -66,7 +67,7 @@ In release mode, `wind up` has two forms. `wind up <release>` just makes sure `r
 - `<slug>` — optional. A short name for this piece of work; supplying it switches `wind up` into session mode. Omit it to just ensure the release branch exists (or, with an alias, to query it).
 - `--ws <ref>` — session mode only. Attach a specific, already-existing Wind Stream session instead of letting `/windstream-connect` (or `/windstream`) create a new one.
 - `--gh <issue>` — session mode only. Record the GitHub issue this session is anchored to — the bare number (`94`) or a pasted issue URL, normalized to the number; it lands in the session manifest as `gh_issue`, where downstream tooling can pick it up (e.g. to stamp `Closes #N` on the session's PR). Structural check only — the issue isn't looked up on GitHub, so `wind up` works before the network does.
-- `--create` — create `release/<release>` non-interactively when it doesn't exist yet. At an interactive terminal wind asks first; this is the opt-in for when there's no one to ask.
+- `--create` — allow Wind to create a missing release or publish an existing local release when origin confirms the branch is absent. At a terminal, Wind asks first unless you pass this flag. If origin is unreachable, the local branch stays local.
 - `--agent <agent>` — launch `claude`, `codex`, or `agy` (`antigravity` aliases to `agy`) for this session. It overrides the preference set by `wind agent`; without either, wind defaults to Claude Code for backward compatibility.
 
 Don't have a name for the work yet? Leave the slug off and pass a binding flag: `wind up <release> --gh <issue>` (or `--ws <ref>`) fetches the referenced source's title and **proposes a session name** — confirm at the terminal and the session starts under it. Non-interactively wind never guesses: it prints the proposal and the exact re-run command instead. If no title is fetchable (offline, `gh` missing, unresolvable reference), wind says the flags went unused rather than dropping them silently.
@@ -350,7 +351,7 @@ Wind Attach requires a REST credential for an Enterprise organization with Attac
 wind attach <file>... [--session <ref>] [--md]
 ```
 
-`wind attach` uploads images, Markdown plans, plain text, and logs to the Wind Stream session this worktree is bound to. Images (`png`, `jpg`, `jpeg`, `gif`, `webp`) may be up to 20 MiB each. Text (`md`, `txt`, `log`) may be up to 1 MiB each and must be UTF-8 without NUL bytes. Filenames and file bytes are preserved; `.md` uses `text/markdown`, while `.txt` and `.log` use `text/plain`. Each accepted file gets an `att-*` reference; wind prints that reference, a markdown link, and the session's URL. The target resolves from the manifest's `ws_session_id`, falling back to `ws_session`, unless `--session` overrides it.
+`wind attach` uploads images, Markdown plans, plain text, logs, and structured UTF-8 JSON/JSONL artifacts to the Wind Stream session this worktree is bound to. Images (`png`, `jpg`, `jpeg`, `gif`, `webp`) may be up to 20 MiB each. Text and JSON (`md`, `txt`, `log`, `json`, `jsonl`, `ndjson`, `jsonlines`, `jsonc`, `json5`, `geojson`, `jsonld`, `sarif`, `har`) may be up to 1 MiB each and must be UTF-8 without NUL bytes. Filenames and file bytes are preserved; `.md` uses `text/markdown`, `.txt`/`.log` use `text/plain`, `.json`/`.har` use `application/json`, `.jsonl` uses `application/jsonl`, and `.ndjson` uses `application/x-ndjson`. Each accepted file gets an `att-*` reference; wind prints that reference, a markdown link, and the session's URL. The target resolves from the manifest's `ws_session_id`, falling back to `ws_session`, unless `--session` overrides it.
 
 ```bash
 wind attach context/plans/plan.md diagnostics.log screenshot.png
@@ -480,7 +481,7 @@ Exit: 1 with a usage line for bad arguments, if you're not inside a git repo, or
 ## wind setup
 
 ```bash
-wind setup [--binary <absolute path>] [--connection <id> --organization <id>]
+wind setup [--binary <absolute path> | --repair-connection] [--connection <id> --organization <id>] [--json]
 ```
 
 `wind setup` configures the coding agent selected by `wind agent`. After `wind auth login`, it registers the local OAuth MCP bridge using the installed wind binary. The registration contains only connection, organization and deployment references; credentials remain in wind's store. A single-organization connection needs no further choice. Prepared work uses its pinned connection even if the login default has changed. To configure a specific stored connection without changing the default, pass both `--connection <id>`
@@ -491,20 +492,38 @@ Without explicit selection, multi-organization prepared work requires
 `wind auth use --organization <id>` before setup.
 
 - **Claude Code (the compatibility default):** registers SessionStart/SessionEnd hooks, deploys `windstream-*` slash commands to `~/.claude/commands`, and registers the user-scoped Wind Stream MCP.
-- **Codex:** registers the Wind Stream MCP, installs lifecycle hooks in `~/.codex/hooks.json`, and deploys `$windstream-connect` to `~/.agents/skills/windstream-connect`. Codex requires a one-time review/trust action from `/hooks`; setup reports installation, not trust.
+- **Codex** registers the Wind Stream MCP and installs `hooks.json` in the active profile (`CODEX_HOME` or `~/.codex`). The shared `$windstream-connect` skill lives in `~/.agents/skills/windstream-connect`. Review the installed hooks in Codex with `/hooks` to grant trust.
 - **Antigravity CLI (`agy 1.5.16+`):** deploys a self-contained native plugin under `~/.gemini/config/plugins/windstream/` containing `plugin.json`, an OAuth-only `mcp_config.json` (`wind mcp bridge` with `timeoutSeconds: 360`; never falls back to PAT MCP and writes zero secrets to disk), flat-array `hooks.json` (`agy-session-start` and `agy-stop`), and thin `/windstream` + `/windstream-connect` skill stubs delegating to `wind __internal skill`. Setup never mutates global `~/.gemini/config/`; it performs a read-only check of `~/.gemini/config/mcp_config.json` and warns with `agy mcp remove windstream` if a conflicting global entry exists.
 
-Re-running setup repairs the same bridge's binary location or Claude/Antigravity request timeout. It preserves existing remote/PAT registrations, custom execution settings, and registrations pinned to another connection or organization. To migrate those, explicitly remove or configure the existing `windstream` entry in the selected agent first, then re-run setup. Local/project Claude entries that shadow user configuration also require explicit repair. Setup does not silently replace authority. The Codex and Antigravity paths never read or write Claude Code configuration.
+Re-running setup can repair the same bridge's binary location or Claude/Antigravity request timeout. Wind reports an existing conflicting entry with its reason and leaves it in place. For Claude Code, check the scope with `claude mcp get windstream`. To intentionally replace a user-scope entry, run `claude mcp remove windstream -s user && wind setup`. Check local or project entries separately. Codex and Antigravity setup leave Claude Code configuration alone.
 
-Without an OAuth connection, Claude and Codex setup retain their PAT flow: setup reads or prompts for a token and registers the remote MCP (Codex uses an environment-backed bearer). Antigravity CLI plugin MCP is OAuth-only and requires `wind auth login` (PAT tokens are never written to `~/.gemini/config/plugins/windstream/mcp_config.json`). That path also preserves an existing stdio bridge, including after OAuth logout. An unusable or missing pinned OAuth connection blocks MCP setup rather than falling back to PAT. `WIND_TOKEN` blocks automatic identity selection; unset it for OAuth setup or manage the PAT registration explicitly.
+### After signing in again with Codex
+
+If `wind auth login` selected a new connection but Codex still uses the previous one, run `wind setup` in the intended profile and directory. Check the profile shown in the prompt. Press Enter to keep the existing registration or answer `y` to verify and update only its connection ID. Removing the server with `codex mcp remove` would discard saved tool approvals.
+
+For the same update without a prompt, use `wind setup --repair-connection`. Keep any explicit `--connection` and `--organization` flags. This operation skips hook, skill and server installation. It works outside a prepared worktree and when the worktree already selects the new connection. Setup uses the active shell's Codex profile even if `wind up` recorded a different profile. To change a worktree binding and its saved profile together, see [wind auth reconnect](#wind-auth).
+
+Both stored connections must identify the same account, issuer, deployment, MCP resource and organization. Wind verifies the selected connection's live identity and discovers MCP tools before writing. It checks the effective registration and file again, then replaces the connection ID in place. Avoid editing the profile during repair. Tool approvals, comments, other profiles, login defaults and worktree bindings stay intact. Restart or resume Codex to load the update.
+
+### Credentials and installation selection
+
+Without an OAuth connection, ordinary Claude and Codex setup retain their PAT flow. Setup reads or prompts for a token and registers the remote MCP (Codex uses an environment-backed bearer). Antigravity CLI plugin MCP requires `wind auth login` and never writes PAT tokens to `~/.gemini/config/plugins/windstream/mcp_config.json`. That path also preserves an existing stdio bridge after OAuth logout. An unusable or missing pinned OAuth connection blocks MCP setup. Unset `WINDSTREAM_API_KEY` and `WIND_TOKEN` for OAuth setup or manage the PAT registration explicitly.
 
 The OAuth readout describes cached credentials, not live authorization. It reports PAT readiness separately because REST commands, lifecycle uploads and `wind up`'s Codex launch preflight still require a PAT. OAuth setup does not open a sign-in browser. Run `wind auth login --token` separately when those PAT-dependent operations are needed.
 
 `--binary <absolute path>` selects which installation the agent should use when a native and a Homebrew copy coexist (find them with `wind doctor --installations`). The path must carry a verified native or Homebrew receipt and be byte-identical to the running build; prefer a stable alias such as `/opt/homebrew/bin/wind` over a versioned Cellar path, and run setup from the intended copy when builds differ. Without `--binary` or a saved selection, a Homebrew-owned wind registers its keg-independent `<prefix>/opt/wind/bin/wind` alias rather than the versioned keg, so hooks and the MCP bridge survive `brew upgrade`; a native wind registers its own path. The choice is saved in `~/.windstream/config.json` before setup repairs the selected agent's hooks and OAuth MCP path, and later setup runs revalidate it, stopping if the file is missing, changes owner, or differs from the running build. Repairs preserve OAuth connection, organization and deployment pins, mixed user hook handlers, and higher Claude timeouts; custom or conflicting registrations still need manual repair. It does not change PATH or uninstall either copy.
 
-It prints a readiness readout when it's done — Wind Stream, the selected connected agent, and Git/GitHub, each line marked with a check or a warning — so you can see at a glance what's connected and what still needs attention.
+### Output and exit status
 
-Exit: always 0. A missing precondition (git not installed, `gh` not authenticated, the selected agent not signed in, no token yet) prints a warning in the readout, not a failure — `wind setup` always does as much as it can and tells you what's left.
+Ordinary setup prints readiness for Wind Stream, the selected agent, Git and GitHub. `--json` runs setup without prompts and writes a single `wind.setup/1` result. It still performs normal setup work. A repairable conflict looks like this.
+
+```json
+{"schema":"wind.setup/1","agent":"codex","hooks_installed":true,"mcp":{"status":"conflict","reason":"connection","config_home":"/home/me/.codex","repair":"available"}}
+```
+
+Check `mcp.status` for `registered`, `conflict`, `unregistered`, `blocked` or `failed`. A value of `available` means the local checks passed. Live verification happens only after consent or with `--repair-connection`. A completed update reports `mcp.repair` as `updated`.
+
+Ordinary text setup exits 0 even with readiness warnings or conflicts. With `--json`, setup exits 0 only when `mcp.status` is `registered`. `--repair-connection` exits 0 for a successful update or an already matching entry and 1 on refusal or failure. Invalid arguments and installation selection errors exit 1.
 
 ## wind auth
 
@@ -541,7 +560,7 @@ The credential location and OS key identity are shared per user and independent 
 
 If the original key cannot be recovered, revoke the old grants through Wind Stream's connected-app management, then run `wind auth reset --all --local` to discard the unusable local store before reconnecting. Both flags are required: this removes **all OAuth connections across deployments**, does not revoke server grants, and preserves PAT credentials, OS keys, manifests and MCP registrations. Existing work must be explicitly rebound afterward. The command also recovers from corrupted ciphertext without decrypting it. A corrupted OS key itself still requires repair in the OS credential manager; reset does not overwrite an existing protection key.
 
-**MCP-only milestone:** OAuth does not yet authorize wind's REST commands, hooks, uploads, retrospectives or factory deliveries. Those still require PAT configuration. `--token` explicitly selects the existing PAT login/status/logout behavior; noninteractive PAT login reads stdin. `WIND_TOKEN` retains its existing nonpersisted automation semantics. OAuth failure never substitutes a PAT automatically.
+**Automation credentials.** For connected commands such as `wind run`, `wind attach` and `wind sync`, Wind checks `WINDSTREAM_API_KEY` first, then `WIND_TOKEN`, before using the signed-in OAuth connection or a stored personal access token. These environment overrides are temporary. Unset both to use your worktree’s OAuth identity. `wind auth login --token` explicitly selects personal access token login. Wind stops on an OAuth error instead of silently switching credentials.
 
 ## wind mcp
 
@@ -552,7 +571,7 @@ wind mcp bridge [--connection <id>] [--organization <id>] [--host <origin>]
 
 `config` prints a secret-free local stdio MCP entry containing `command` and `args`. Add that entry to your MCP host's local-server configuration, or use `wind setup` for the selected Claude Code, Codex, or Antigravity CLI integration. It pins the connection, organization and host; it contains no access or refresh credential.
 
-`bridge` runs one stdio-to-Streamable-HTTP connection for the agent session. It uses wind's shared credential provider, keeps stdout exclusively for MCP, adds the pinned organization to tool calls and rejects a conflicting explicit organization. It refuses redirects and does not automatically replay failed requests. An explicit `WIND_TOKEN` makes this OAuth bridge refuse, so it cannot silently substitute a stored identity for automation authority. Use the existing PAT MCP transport for that case.
+`bridge` runs one stdio-to-Streamable-HTTP connection for the agent session. It uses wind's shared credential provider, keeps stdout exclusively for MCP, adds the pinned organization to tool calls and rejects a conflicting explicit organization. It refuses redirects and does not automatically replay failed requests. An explicit `WINDSTREAM_API_KEY` or `WIND_TOKEN` makes this OAuth bridge refuse, so it cannot silently substitute a stored identity for automation authority. Use the existing PAT MCP transport for that case.
 
 Native remote MCP hosts manage their own OAuth grants; signing into wind does not sign them in. Deployments must advertise the device and identity endpoints before this client can connect. Local tests do not establish hosted or native-client acceptance.
 
@@ -597,6 +616,123 @@ wind status [--json]
   `invocation` is how wind saw this run (see the global flags above; `forced` appears when `--tui`/`--no-tui` decided it). `queue` counts the upload queue for the whole machine — every worktree's spool, which is what `scope: "machine"` says: on a machine running many sessions, a held count here is not this seat's (the per-worktree view is `wind down`'s opening lines, and `wind sync status --json` carries each entry's `worktree`). When the queue could not be read at all it is `null` and `queue_unresolved: "read-failed"` says so, which is not the same as an empty queue. The `schema` tag names the shape; a changed shape gets a new tag.
 
 Exit: always 0 (1 for an unknown flag).
+
+## wind run
+
+Run a bounded coding task in the current repository with [afc](https://github.com/windstreamai/afc). Install afc separately. Wind requires **afc v0.6.1 or later** before requesting an AI Gateway run or a managed sandbox. Earlier versions can report success after you decline a command or the task reaches its step limit.
+
+Build the [tested v0.6.1 source](https://github.com/windstreamai/afc/tree/1c71fe0aba25311d709acea4fc998c781b09b41b) with Rust 1.100.1 or later.
+
+```bash
+cargo +stable install --git https://github.com/windstreamai/afc.git --rev 1c71fe0aba25311d709acea4fc998c781b09b41b afc
+afc --version
+```
+
+If Wind finds an older copy, set `WIND_AFC_BIN` to the absolute path of the new binary. Try the offline demo first. It runs in a temporary workspace and makes no model calls.
+
+```bash
+wind run demo
+```
+
+**With LM Studio**, use afc v0.6.1 or later. [Start the local server](https://lmstudio.ai/docs/developer/core/server) and set `LOCAL_MODEL` to the exact [model ID served by LM Studio](https://lmstudio.ai/docs/developer/openai-compat/models). Choose a model that supports tool calls.
+
+```bash
+wind run --byok -m "local/lmstudio/$LOCAL_MODEL" --read-only "Inspect the project and explain how to run its tests."
+```
+
+The `--byok` flag bypasses Wind Stream authentication and gateway admission. If the server requires authentication, set `LM_STUDIO_API_TOKEN` in the environment. For a custom server, pass its full [Responses URL](https://lmstudio.ai/docs/developer/openai-compat/responses) with `--endpoint`. The default is `http://localhost:1234/v1/responses`.
+
+Connected tasks use your Wind Stream account and can consume prepaid credit. These examples use Gemini 4 Hydrogen on the Wind Stream v2.8.0 AI Gateway. Use `-m` to select another model available to your organization.
+
+```bash
+wind run "Explain the failing parser test" -m gemini-4-hydrogen --read-only
+wind run "Fix the failing parser test" -m gemini-4-hydrogen --max-steps 8 --worktree
+```
+
+Review proposed commands before approving them. Use `--read-only` for inspection or `--allow-path <glob>` to restrict edits. See `wind run --help` for model, budget and execution flags.
+
+For `--worktree`, start at the root of a Git checkout with at least one commit, or select it with `-C <root>`. AFC checks the worker's patch against the allowed paths and applies it to your checkout before reporting success. A conflict or rejected patch fails the run.
+
+LM Studio and Wind-managed leases each require afc v0.6.1 or later, including with `--worktree`. For tasks using neither, use afc v0.6.0 or later with `--worktree` or v0.5.1 or later without it. Supplying your own execution URL bypasses the sandbox lease only. Wind still requires v0.6.1 if it requests an AI Gateway run.
+
+```text
+wind run [code] "<task>" [-m <model>] [flags]
+wind run board <post|read|claim|release|claims> [args…]
+wind run demo [--output-dir <dir>] [--json] [-q|--quiet]
+wind run inspect <run.json> [--json] [-q|--quiet]
+```
+
+- Wind generates a fresh AI Gateway session ID for each task, even in a bound worktree. To retry the same active run, supply its session ID with `--session-id`. Wind checks that flag first, then `AFC_SESSION_ID`, then `WIND_SESSION_ID`. Reusing a closed run’s ID returns `409 session_conflict`. For a new task, omit the flag and unset both variables.
+- `--byok` and `--offline` bypass Wind Stream authentication and let afc use its own provider settings. A provider request can still incur charges. Use `wind run demo` for a zero-key example.
+- `--farm <exec-url>` or `--exec-endpoint <url>` uses an existing `afc.exec.v1` endpoint. You can supply its teardown URL with `--farm-teardown <url>`. This form works by default and creates no managed sandbox lease.
+- `--farm` without a URL, `--farm managed` and `--farm=managed` request a managed sandbox. See [experimental commands](#experimental-commands).
+
+## Experimental commands
+
+Set `WIND_EXPERIMENTAL=1` for the invocation to enable Farm, Trail, Tri and managed execution in Run. This also enables their help pages and suggestions. Every other value leaves them disabled. A disabled command exits 1 before running a companion or requesting a lease. Organization permissions still apply.
+
+```bash
+WIND_EXPERIMENTAL=1 wind --help
+WIND_EXPERIMENTAL=1 wind farm providers --local
+WIND_EXPERIMENTAL=1 wind trail demo
+WIND_EXPERIMENTAL=1 wind tri demo --json
+```
+
+In PowerShell, use `$env:WIND_EXPERIMENTAL = "1"` for the current shell and `Remove-Item Env:WIND_EXPERIMENTAL` to turn it off.
+
+Wind looks for each companion at its explicit path (`WIND_AFC_BIN`, `WIND_HOURGLASS_BIN`, `WIND_TRAIL_BIN` or `WIND_TRI_BIN`), then in `~/.windstream/bin`, `~/.local/bin` and finally on `PATH`. Install only the companions you use.
+
+### wind farm
+
+Install [Hourglass](https://github.com/windstreamai/hourglass/releases) v0.5.0 for `wind farm`. These commands require `WIND_EXPERIMENTAL=1`.
+
+```bash
+wind farm serve | mcp | bench | stats | providers | verify-receipt [hourglass flags…]
+wind farm sandbox <create|exec|write-file|read-file|status|drain|destroy> [args…]
+wind farm up|create [args…]
+wind farm exec <sandbox> [-- <command…>]
+wind farm status <sandbox>
+wind farm drain <sandbox>
+wind farm down|destroy <sandbox>
+```
+
+Choose `--local` for standalone execution. Use `--managed` for the Wind Stream Execution Gateway. With `WINDSTREAM_API_KEY` set, sandbox and provider operations use that gateway by default unless you pass `--local`. A custom `--gateway <url>` must match your active Wind Stream or paired AI Gateway origin.
+
+To let Wind request a sandbox for one connected task, use `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm`. You can request resources with `--os`, `--gpu` and `--min-vram-gb`. Wind requests teardown when the run ends. Managed execution can incur sandbox charges in addition to model usage.
+
+### wind trail
+
+This experiment requires access to Trail v0.2.1. Install it separately and set `WIND_EXPERIMENTAL=1`. Capture a file with `wind trail snapshot screenshot.png`. Use `wind trail list` to find captures, `wind trail tui` to inspect them in a Unix terminal, or `wind trail view --out-dir viewer.html` to write a local viewer. Use `wind trail help snapshot` to see the installed companion's options.
+
+```text
+wind trail [--store-dir <dir>] [--no-keychain] <snapshot|tui|list|view|diff|publish|verify|demo> [args…]
+```
+
+To compare two versions of a JSONL report, capture each version in the same stream and select the step numbers from `list`.
+
+```bash
+wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
+# Regenerate report.jsonl, then capture the second version.
+wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
+wind trail list --stream checks --jsonl
+wind trail diff 1 2 --stream checks --jsonl
+```
+
+Wind removes `WINDSTREAM_API_KEY` and Wind tokens from the child environment. Trail can still use its own macOS Keychain lookup unless you pass `--no-keychain`. Configure hosted storage separately, for example with `TRAIL_STORE_URL` and `TRAIL_STORE_TOKEN`.
+
+### wind tri
+
+Install [Tri](https://github.com/windstreamai/tri/releases) and set `WIND_EXPERIMENTAL=1`. Use `wind tri demo --json` to inspect a sample receipt offline.
+
+```bash
+wind tri triage [SOURCE] [--repo <path>] [--sha <sha>] [--out <receipt.json>] [--attach[=<path>]] [tri flags…]
+wind tri review <receipt.json> [--out <receipt.json>] [--attach[=<path>]]
+wind tri inspect <target> [tri flags…] [--attach=<path>]
+wind tri apply <receipt.json> [--dry-run | --execute] [tri flags…]
+wind tri demo [--json]
+```
+
+`apply` previews changes unless you pass `--execute`. To upload a receipt after a successful run, use `--attach` in a bound worktree with access to `wind attach`. Omit it to keep the receipt local.
 
 ## wind --version
 
