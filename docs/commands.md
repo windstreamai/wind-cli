@@ -658,7 +658,7 @@ Wind looks for each companion at its explicit path (`WIND_AFC_BIN`, `WIND_HOURGL
 
 ### wind farm
 
-Install [Hourglass](https://github.com/windstreamai/hourglass/releases) v0.5.0 for `wind farm`. These commands require `WIND_EXPERIMENTAL=1`.
+Install [Hourglass](https://github.com/windstreamai/hourglass/releases) v0.5.1 for `wind farm`. These commands require `WIND_EXPERIMENTAL=1`.
 
 ```bash
 wind farm serve | mcp | bench | stats | providers | verify-receipt [hourglass flags…]
