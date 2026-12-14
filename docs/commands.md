@@ -13,6 +13,16 @@ Setup
   auth       write  Manage Wind Stream OAuth connections or explicit PAT credentials
   status     read   Show readiness of installed coding tools
 
+Factory
+  factory    write  Plan, build, and review Factory work.
+    wind factory build <owner/repo#number>     Start from a GitHub issue or PR
+    wind factory build list                   List your Factory builds
+    wind factory build status <build-id>      Check build progress
+    wind factory review <session-id>          Review prepared work
+    wind factory approve <id>…                Approve one or more prepared plans
+    wind factory accept <session-id>          Accept reviewed work
+    wind factory signoff <session-id>         Sign off a verified candidate locally
+
 Coding Agent
   agent      write  Show or set the default coding agent
   up         write  Open or create a session on a release or feature branch
@@ -305,43 +315,7 @@ human confirmation (never `--yes`), commits with provenance trailers (`WS:`, `Fa
 `Factory-Attempt:`, `Candidate-SHA256:`), opens or attaches (`--pr`) a pull request, and
 records the sign-off idempotently via `run.signoff` (`mode: "local_cli"`).
 
-Embedded repository workflow lane (see [factory.md](factory.md)):
-
-
-```bash
-wind factory install [--into <dir>] [--force]
-wind factory intake | dispatch | sweep | gate-sweep | health | charters | selftest
-wind factory labels [<owner/repo>]
-wind factory gate <pr> | capture <pr> [opened|ready|merged|closed|manual]
-wind factory preflight <owner/repo> <pr>
-wind factory launch <issue> [<base-branch>] [<custom-agent>]
-wind factory triage <run-id>
-wind factory brief "<task title>" [<user-id>…] | share <session-id> [<user-id>…]
-wind factory brief-ref | base-branch <owner/repo> [<base>] | hold | loop-facts | scores-parse | eligible   (input on stdin)
-wind factory no-human <owner/repo> <pr> [--out-json <f>] [--out-md <f>] [--out-ndjson <f>]
-wind factory agent-log parse|emit <log> [options…]
-wind factory otel init|span-start|span-end|event|flush <job> [args…]
-wind factory mcp <method> [<params-json>] | mcp tools/call <tool> [<args-json>]
-wind factory scripts [--into <dir>] [--force]
-```
-
-`wind factory` is the Wind Stream software factory: a person writes a brief in a Wind Stream session titled `FACTORY: …` (or labels an issue `factory-build` + `sprint-ready`), and the factory does the rest — intake opens the issue, dispatch launches the Copilot cloud agent against the repository's `factory-build` branch, the sweep readies the PR, lifts CI, nudges the agent on a dead session or red CI, and hands a green, gate-OK head to a person with the hold table and the no-human proof, while the gate sweep asks the brief session for a verdict on every unjudged head. A person merges. The guide is [wind factory](factory.md); this section is the verb reference.
-
-`install` writes the repository's triggers — the four thin workflows `.github/workflows/windstream-{intake,gate,ci-triage,launch}.yml`, the Copilot hooks under `.github/hooks/`, the `windstream-issue` / `windstream-pr` agents, `.github/copilot-instructions.md`, `.github/copilot/mcp-servers.json`, the issue template, and the two helpers the hooks fall back to inside the Copilot sandbox, where wind is not on PATH (`scripts/factory/brief-ref.sh`, `scripts/factory/ws-mcp.sh`) — into the current git repository (or `--into <dir>`), and adds `.factory/` to its `.gitignore` (the hooks' per-session state). The workflows check out `FACTORY_BASE_BRANCH`, install this wind version from the `windstreamai/wind-cli` release on every run, and call the verbs below, so the mechanics live in wind and move with its version: re-run `install` after upgrading wind to move the pin: a file whose only difference from what this wind ships is the pin is `updated` ("moved the wind pin"; a file written by an earlier wind whose template has since changed is not recognised — windstreamai/wind#332). Any other existing file that differs is kept and reported as `skipped`; `--force` overwrites it — including a file you edited on purpose, such as the triage trigger's `workflows:` list, so after an upgrade move that one file's wind pin by hand. The triggers run only from the default branch's workflow files, so commit them there. No project-scope `.mcp.json` is written: a project `windstream` server shadows the one configured at user scope. An empty `--into` is refused, and a file whose directory is a symlink leading out of the target is a `failed` row (exit 1) while the rest of the set still lands. `install` ends with the once-per-repository steps an admin completes.
-
-Every other verb runs one of the lane's scripts. The scripts ship inside the binary and are unpacked, once per wind version, under `~/.windstream/factory/<version>/scripts/` (`selftest` unpacks the repo-side set beside them under `repo/`, so the guard self-test can reach the hook it tests); the verb execs the script with the current git repository as its working directory (`FACTORY_REPO_ROOT`), so `gh` and `git` see the repository you are in. They need `bash` and `python3` on PATH — macOS, Linux, WSL, or GitHub Actions; a verb refuses up front when either is missing — and the scripts themselves use `gh` (2.88 or later for `launch`), `curl`, and `jq`, and say so when one is absent. On macOS, `intake` and `sweep` also need Homebrew bash (4+) and coreutils (GNU `date`) until windstreamai/wind#330 lands upstream. Everything wind itself says — a refusal, a notice, a failed self-test — goes to stderr; a verb's stdout is its script's (the hooks parse `brief-ref`'s). The scripts also see `WIND_FACTORY_DIR` and `WIND_FACTORY_VERSION` (where the tree was unpacked, and by which wind). The unpack is repaired only when the bundle changes (a digest marker, written last); a tree edited or damaged by hand is restored by removing `~/.windstream/factory/<version>/` and running any verb, and old versions' directories are never pruned. When the environment carries no `WINDSTREAM_MCP_TOKEN` (or `COPILOT_MCP_WINDSTREAM_TOKEN`), your stored wind token is passed as `WINDSTREAM_MCP_TOKEN`, so `wind auth login` is enough to run a verb by hand; `WINDSTREAM_MCP_URL` is then set to the MCP URL of the host `WIND_HOST` names, unless the environment sets it, so the token goes where every other wind command would send it. A token or URL the environment brings itself (GitHub Actions) is left exactly as given. Verbs marked "input on stdin" read what the scripts pipe to them.
-
-- `intake` — `FACTORY:` sessions whose `Repo:` line matches become issues labelled `factory-build` + `sprint-ready`, one per session; it never launches. `dispatch` — the serialized label dispatcher: claims one eligible issue, launches it, and leaves `factory-building` or `factory-failed`; a no-op until `FACTORY_DISPATCH_ENABLED=true`, and `FACTORY_CANARY_ISSUES` is a strict ordered allow-list.
-- `sweep` — the lifecycle, as the factory login (`FACTORY_ASSIGN_TOKEN`), over the pull requests the coding agent opened from this repository (exact login and GitHub's bot flag): ready a finished draft, lift the CI hold (approve the held runs, else an empty commit; never for a head that changes `.github/workflows/` or `.github/actions/` unless `FACTORY_LIFT_WORKFLOW_CHANGES=true`: a person approves that run), nudge a dead session or red CI three times then `factory-stuck`, label `factory-budget` on Copilot's usage limit, and hand a green, gate-OK head to a person once per head: hold table, no-human proof, `factory-ready`, `FACTORY_REVIEWERS`, receipt. `FACTORY_RESUME=true` clears the stops; `FACTORY_SWEEP_DRY_RUN=1` decides and prints, writing nothing.
-- `gate-sweep` — a verdict for every open non-draft head of this repository that the factory has not judged (a fork's pull request is never gated); `gate <pr>` — preflight the immutable head, find the brief through an explicit pointer from someone the factory believes (the guide's *Who the factory believes*), attach the diff between the PR's base commit and that head and the touched files, ask the brief session, post the verdict as a comment signed by the factory login (the workflow token only when the factory has no token of its own) and a `windstream-gate` commit status, score it for `/evals`; a BLOCK is posted as `@copilot` and wakes the agent. `preflight <owner/repo> <pr>` is the head check alone (exit 3 for a non-open PR).
-- `capture <pr> <event>` — the receipt into the brief session, for a same-repository pull request whose brief pointer the factory accepts; on merge or close also the verdict-quality and loop-outcome facts and the executor trace from the Copilot session log.
-- `launch <issue> [base] [agent]` — `gh agent-task create` with the brief pointer the issue carries (the factory's own intake marker, else a visible `Wind Stream session:` line or the issue form's field; never a hidden marker in an issue a person filed) and the base from `base-branch` (argument → `Base branch:` line → `FACTORY_BASE_BRANCH` → default branch) and the custom agent; refuses rather than fall back when the base is not the default branch. `triage <run-id>` — a failed run of the named CI workflow on this repository's own `main`/`release/*` (never a pull request's run or a fork's) becomes a `FACTORY: CI failure` session, an issue, and (when armed) a launch against the failing branch.
-- `brief "<title>" [ids…]` — a factory-owned `FACTORY:` session shared with `FACTORY_SHARE_IDS`; `share <session-id> [ids…]` — share a session the factory owns. `labels [<owner/repo>]` — create or update the factory labels. `health` — both credentials (exit 0 connected, 1 expired, 2 unreachable, 3 MCP token unset, 4 degraded). `charters` — the five eval charters as one NDJSON envelope for `wind eval publish`; it reads them from the repository's own `api/evals/charters/` (or `FACTORY_CHARTERS_DIR`), so it is for repositories that author charters. `selftest` — the lane's seventeen self-tests.
-- `brief-ref`, `base-branch`, `hold`, `loop-facts`, `scores-parse`, `eligible`, `no-human`, `agent-log`, `otel`, `mcp` — the pure parts the scripts call: the brief-pointer rule, base-branch resolution, the hold (`Checks:` lines against the head's CI), the eval facts, the gate's scores block, dispatch selection, the no-human proof, the Copilot session-log reader, the OTLP emitter, the raw JSON-RPC client.
-
-Variables the scripts read: `WINDSTREAM_MCP_TOKEN`, `FACTORY_ASSIGN_TOKEN` (secrets); `FACTORY_BASE_BRANCH` (the old `FACTORY_RELEASE_BRANCH` is honoured while the new one is unset), `FACTORY_ASSIGN_LOGIN`, `FACTORY_SHARE_IDS`, `FACTORY_MENTION_IDS`, `FACTORY_REVIEWERS`, `FACTORY_DISPATCH_ENABLED`, `FACTORY_DISPATCH_LIMIT` (1), `FACTORY_CANARY_ISSUES`, `FACTORY_RESUME`, `FACTORY_RESUME_NUDGES` (3), `FACTORY_CI_NUDGES` (3), `FACTORY_CI_WORKFLOW` (the CI workflow's `name:`, default `CI`), `FACTORY_LIFT_WORKFLOW_CHANGES`, `FACTORY_SWEEP_DRY_RUN`, `FACTORY_AGENT_LOG_FILE`, `FACTORY_OTEL_DIR`, `FACTORY_CHARTERS_DIR`, `FACTORY_EVAL_OWNER` (the owner named in the no-human eval charter; default the factory login), `WINDSTREAM_OTLP_URL`, `WINDSTREAM_MCP_URL`, `WS_MCP_TIMEOUT`.
-
-Exit: 1 with a usage line for an unknown verb, a wrong argument count, a PR or issue number that is not a number, a repository that is not `owner/repo`, a session id that is not `session-<id>`, or an `agent-log` / `otel` operation the script does not have; 1 (message on stderr) when `bash` or `python3` is missing (a missing `gh`, `curl`, or `jq` surfaces as the script's own exit code), or the scripts cannot be unpacked under `~/.windstream`; for `install` and `scripts`, 1 if any file could not be written (the others still land), else 0. For every scripted verb, the script's own exit code.
+See [wind factory](factory.md) for the full Factory guide.
 
 ## wind attach
 
