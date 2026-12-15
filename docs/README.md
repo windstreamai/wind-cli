@@ -1,6 +1,6 @@
 # wind — Wind Stream CLI
 
-wind connects Wind Stream workflows to the AI coding tools you work in — Claude Code, Codex, and Antigravity CLI (`agy`). It brackets a piece of work: `wind up` stands up a connected session, `wind down` closes the loop with a retrospective, and the trace returns to Wind Stream automatically. It's built for developer productivity — wind absorbs the setup so you don't have to think about it.
+`wind` powers autonomous agentic execution with `wind factory` and `wind run` — Wind's headless coding agent across OpenAI, Anthropic, and Gemini — and connects interactive sessions in Claude Code, Codex, and Antigravity CLI to Wind Stream. Explore runnable multi-model workflows in the [Multi-Model Agent Cookbook](https://windstream.dev/cookbook).
 
 ## The loop
 

@@ -1,9 +1,6 @@
 # wind — the Wind Stream CLI
 
-Binary distribution of **wind**, the Wind Stream CLI. `wind` connects Wind
-Stream workflows to your AI coding tools like Claude Code, Codex, and Antigravity CLI (`agy`).
-`wind` connects work to your GitHub integration and makes sure workstreams stay together.
-It sets up the session, and returns traces and surfaces your retrospective to Wind Stream.
+Binary distribution of **wind**, the Wind Stream CLI. `wind` drives autonomous agentic execution through `wind factory` and `wind run` — Wind's headless coding agent across OpenAI, Anthropic, and Gemini — and connects interactive sessions in Claude Code, Codex, and Antigravity CLI to Wind Stream.
 
 This repository is for the released binaries
 ([Releases](../../releases)) only and is written by Wind Stream's publish pipeline.
@@ -11,17 +8,23 @@ This repository is for the released binaries
 ## Get started
 
 1. Sign up or sign in at [app.windstream.ai/signup](https://app.windstream.ai/signup).
-2. Install `wind` below, then choose your agent, sign in, and configure the integration:
+2. Install `wind` below and sign in to Wind Stream:
+
+```bash
+wind auth login
+wind usage
+```
+
+To connect an interactive coding agent for `wind up` sessions, select your agent and run `wind setup`:
 
 ```bash
 wind agent claude   # or: wind agent codex | wind agent agy
-wind auth login
 wind setup
 ```
 
 See the [coding agent setup guide](docs/agents.md) for agent-specific notes and verification.
 
-Try [`wind run`](docs/commands.md#wind-run) with the [afc companion](https://github.com/windstreamai/afc). `wind run demo` runs an offline task without a model key. [Farm, Trail, Tri and managed execution](docs/commands.md#experimental-commands) require `WIND_EXPERIMENTAL=1`.
+[`wind run`](docs/commands.md#wind-run) is Wind's headless coding agent: execute autonomous tasks, cross-provider reviews, parallel multi-model panels, and chained workflows across OpenAI, Anthropic, and Gemini from one Wind Stream sign-in; explore recipes in the [Multi-Model Cookbook](https://windstream.dev/cookbook). [Experimental commands](docs/commands.md#experimental-commands) `farm`, `trail`, `tri`, and `wind run --farm` require `WIND_EXPERIMENTAL=1`.
 
 ## Install
 
@@ -39,12 +42,11 @@ The winget listing is pending; public downloads do not require a GitHub login.
 While the distribution repos are private, use the authenticated `gh` instructions
 on the current release.
 
-After any install: `wind setup` deploys the Wind Stream integration (hooks,
-MCP, `windstream-*` commands).
+After any install: `wind auth login` signs in to Wind Stream, and `wind setup` configures your selected interactive coding agent.
 
 ## Docs
 
-See [docs/](docs/README.md) for installation, getting started and the command reference. and troubleshooting.
+See [docs/](docs/README.md) for installation, getting started, the command reference, and troubleshooting.
 
 ## License
 

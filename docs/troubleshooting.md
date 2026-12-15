@@ -41,17 +41,17 @@ If `wind -v` (or `wind --version`) doesn't print the version you just installed,
 
 Fix: find every `wind` on `PATH` — `which wind` (macOS / Linux) or `where wind` (Windows) — and remove or reorder so the one you just installed wins. On macOS, always install with `sudo install` onto a fresh path rather than overwriting the binary in place; a running binary replaced in place is killed by macOS. See the fresh-inode note under [Install → Notes](install.md#notes). On Windows, a running `wind.exe` can't be overwritten at all — rename it, move the new build in, then delete the old one; see the rename-then-replace steps under [Install (Windows) → 1. Install the binary](install-windows.md#1-install-the-binary).
 
-## `wind run` requires a newer afc
+## `wind run` requires a newer runtime (`afc` v0.6.2+)
 
-Wind checks for afc v0.6.1 or later before starting an LM Studio task or requesting an AI Gateway run or a managed sandbox. An older companion can receive HTTP 400 on the final LM Studio request after running a command. If the version check fails, Wind stops before starting the task or requesting a lease.
+`wind run` checks that the installed `afc` runtime meets the minimum version required for the run (`v0.6.2+` for `xhigh` reasoning effort, `v0.6.1+` for connected Wind Stream runs and LM Studio, and `v0.6.0+` for unmanaged `--worktree`), stopping cleanly before starting the task or allocating a lease if an older binary is found.
 
-Follow the [afc install instructions](commands.md#wind-run) and check `afc --version`. If the path in the error points to an older copy, set `WIND_AFC_BIN` to the absolute path of the new binary.
+Upgrade `wind` via `brew upgrade wind` or the native `install.sh` installer to get the bundled `afc` `v0.6.2` (and `hourglass` `v0.5.1`) runtime automatically — package-bundled companions take precedence over older copies in `~/.local/bin` or `PATH`. If `WIND_AFC_BIN` points to an older override, unset `WIND_AFC_BIN` or point it to an updated binary; see the [runtime setup instructions](commands.md#wind-run).
 
 ## An interrupted or failed `wind run --worktree`
 
-Start at the Git repository root. Use afc v0.6.1 or later for LM Studio or a Wind-managed lease. Other worktree runs require afc v0.6.0 or later. On macOS and Linux, give Wind time to finish after Ctrl-C. AFC records cancellation and releases its claim before Wind requests an aborted settlement for a connected run.
+Start at the Git repository root (or select it with `-C <root>`). On macOS and Linux, give `wind run` a moment to finish after Ctrl-C so the isolated worktree claim is released and any connected run lease settles cleanly as aborted.
 
-If you saved the run with `--output-dir`, check `wind run inspect <run.json> --quiet` before retrying. If the snapshot shows `worktree.application` as `applied` with a `worktree.cleanup_error`, the parent already has the patch. Retry cleanup only.
+If you saved the run with `--output-dir`, check `wind run inspect <run.json> --quiet` before retrying. If the snapshot shows `worktree.application` as `applied` with a `worktree.cleanup_error`, your checkout already has the patch — clean up the temporary worktree rather than re-running the task.
 
 ## Terminal garbled or not restored after `wind down`
 

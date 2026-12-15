@@ -1,22 +1,40 @@
 # Getting started with wind
 
-A connected session is a coding session that already knows which Wind Stream session it belongs to — before you've typed a word. You run `wind`, and `wind` launches your coding tool already wired up — the worktree, the session manifest, the MCP, and the hooks are all in place. This guide walks the full loop, start to finish.
+`wind` brings autonomous execution and connected sessions to your terminal:
 
-`wind agent claude|codex|agy` selects the default launcher (`antigravity` aliases to `agy`), and `wind up --agent <agent>` overrides it once. Claude Code, Codex, and Antigravity CLI (`agy`) are connected integrations. When Codex or Antigravity CLI is selected, `wind setup` configures only that agent and leaves Claude Code configuration alone. On the first Codex launch, open `/hooks` and trust Wind's lifecycle hooks when prompted. Antigravity CLI receives a native plugin under `~/.gemini/config/plugins/windstream/` (OAuth-only MCP bridge, lifecycle hooks, and `/windstream` + `/windstream-connect` skills).
+- **Run (`wind run`)** is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from any repository, script, or pipeline with one Wind Stream sign-in and no provider API keys.
+- **Factory (`wind factory`)** commissions, reviews, and signs off cloud Factory builds from GitHub issues and Wind Stream briefs; see [wind factory](factory.md).
+- **Sessions (`wind up`, `wind down`, `wind agent`)** bracket interactive work in Claude Code, Codex, or Antigravity CLI, connecting worktrees to Wind Stream and returning traces automatically.
 
 > Not installed yet? See [Install (macOS / Linux)](install.md) or [Install (Windows)](install-windows.md) first.
 
-## The loop
+## Run tasks headlessly: wind run
+
+`wind run` needs no worktree setup or interactive launcher. Point any frontier model — or a combination of models — at a task directly:
+
+```bash
+# Headless structured analysis
+wind run -m gpt-6.3-astra -y --json "Audit error handling across src/ and summarize findings"
+
+# Autonomous fix in an isolated Git checkout
+wind run -m gemini-4-neon --worktree -y "Fix the failing parser test"
+```
+
+Because `wind run` is provider-neutral, you can compare frontier models in parallel, run cross-provider code reviews, chain specialized models sequentially, and coordinate workers over `wind run board`. See [wind run](commands.md#wind-run) and the [Multi-Model Agent Cookbook](https://windstream.dev/cookbook).
+
+## Interactive sessions
+
+For interactive sessions, `wind agent claude|codex|agy` selects the default launcher, and `wind up --agent <agent>` overrides it once. When Codex or Antigravity CLI is selected, `wind setup` configures only that agent and leaves Claude Code configuration alone. On the first Codex launch, open `/hooks` and trust Wind's lifecycle hooks when prompted. Antigravity CLI receives a native plugin under `~/.gemini/config/plugins/windstream/`.
 
 ```
 wind up <release> my-feature
   → worktree at ../worktrees/<repo>-<release>-my-feature, branched off release/<release>
   → Claude, Codex, or Antigravity CLI attaches or creates a Wind Stream session
   → …do the work…
-  → traces return to Wind Stream (per turn via local sync server for agy; on session end for Claude/Codex)
+  → traces return to Wind Stream automatically
 ```
 
-The sections below walk each step.
+The sections below walk each step of an interactive session.
 
 ## Start a session: wind up
 

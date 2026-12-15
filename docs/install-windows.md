@@ -15,28 +15,35 @@
 
 ### Direct download
 
-Download `wind-windows-x64.exe` and `SHA256SUMS` from
+Download `wind-windows-x64.exe`, `afc-windows-x64.exe` (for `wind run`), `hourglass-windows-x64.exe` (optional, for experimental `wind farm`), and `SHA256SUMS` from
 [Releases](https://github.com/windstreamai/wind-cli/releases) into the same folder.
 Once the repository is public, this needs no GitHub login. Until then, download
 with the authenticated GitHub CLI:
 
 ```powershell
-gh release download <tag> --repo windstreamai/wind-cli --pattern 'wind-windows-x64.exe' --pattern 'SHA256SUMS' --clobber
+gh release download <tag> --repo windstreamai/wind-cli `
+  --pattern 'wind-windows-x64.exe' --pattern 'afc-windows-x64.exe' `
+  --pattern 'hourglass-windows-x64.exe' --pattern 'SHA256SUMS' --clobber
 ```
 
 From the download folder (for either download method):
 
 ```powershell
-Unblock-File .\wind-windows-x64.exe          # clears the "downloaded from the internet" block (mark-of-the-web)
+Unblock-File .\wind-windows-x64.exe, .\afc-windows-x64.exe, .\hourglass-windows-x64.exe   # clears mark-of-the-web
 
-# Verify before installing; stop if the checksum differs or is missing.
-$expected = (Get-Content .\SHA256SUMS | Where-Object { $_ -match '  wind-windows-x64\.exe$' }) -replace '  .*$', ''
-$actual = (Get-FileHash .\wind-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
-if (-not $expected -or $actual -ne $expected) { throw "wind checksum mismatch" }
+# Verify every binary before installing; stop if any checksum differs or is missing.
+foreach ($asset in @('wind-windows-x64.exe', 'afc-windows-x64.exe', 'hourglass-windows-x64.exe')) {
+  $expected = (Get-Content .\SHA256SUMS | Where-Object { $_ -match "  $([regex]::Escape($asset))$" }) -replace '  .*$', ''
+  $actual = (Get-FileHash ".\$asset" -Algorithm SHA256).Hash.ToLower()
+  if (-not $expected -or $actual -ne $expected) { throw "$asset checksum mismatch" }
+}
 
-# put it on PATH as wind.exe — a folder already on PATH, e.g. %USERPROFILE%\bin
+# Put wind.exe on PATH (e.g. %USERPROFILE%\bin) and managed companions in %USERPROFILE%\.windstream\bin
 mkdir $HOME\bin -Force
+mkdir $HOME\.windstream\bin -Force
 Move-Item .\wind-windows-x64.exe $HOME\bin\wind.exe -Force
+Move-Item .\afc-windows-x64.exe $HOME\.windstream\bin\afc.exe -Force
+Move-Item .\hourglass-windows-x64.exe $HOME\.windstream\bin\hourglass.exe -Force
 ```
 
 Find the current `<tag>` with:

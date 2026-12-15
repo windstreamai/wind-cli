@@ -18,18 +18,21 @@
 brew install windstreamai/tap/wind
 ```
 
-Use Homebrew to install and update a Homebrew-owned copy. See the manual download option below when you need to install a release asset directly.
+Use Homebrew to install and update a Homebrew-owned copy (which also bundles the `afc` and `hourglass` companion runtimes). See the manual download option below when you need to install release assets directly.
 
 ### Manual download
 
-For a direct download, `gh` also supports authenticated access where required. Pick the asset for your machine — `wind-darwin-arm64` (Apple Silicon), `wind-darwin-x64` (Intel Mac), or `wind-linux-x64` (Linux). Not sure which? `uname -m` tells you: `arm64` → Apple Silicon, `x86_64` → Intel Mac or Linux x64.
+For a direct download, `gh` also supports authenticated access where required. Pick the assets for your machine — `darwin-arm64` (Apple Silicon), `darwin-x64` (Intel Mac), or `linux-x64` (Linux). Not sure which? `uname -m` tells you: `arm64` → Apple Silicon, `x86_64` → Intel Mac or Linux x64.
 
 ```bash
-gh release download <tag> --repo windstreamai/wind-cli -p 'wind-darwin-arm64' -p SHA256SUMS
-shasum -a 256 -c <(grep darwin-arm64 SHA256SUMS)
-mkdir -p "$HOME/.local/bin"
+gh release download <tag> --repo windstreamai/wind-cli \
+  -p 'wind-darwin-arm64' -p 'afc-darwin-arm64' -p 'hourglass-darwin-arm64' -p SHA256SUMS
+shasum -a 256 -c <(grep -E ' (wind|afc|hourglass)-darwin-arm64$' SHA256SUMS)
+mkdir -p "$HOME/.local/bin" "$HOME/.windstream/bin"
 install_path="$HOME/.local/bin/wind"
 test ! -e "$install_path" && test ! -L "$install_path" && install -m 755 wind-darwin-arm64 "$install_path"
+install -m 755 afc-darwin-arm64 "$HOME/.windstream/bin/afc"
+install -m 755 hourglass-darwin-arm64 "$HOME/.windstream/bin/hourglass"
 ```
 
 Find the current `<tag>` with:

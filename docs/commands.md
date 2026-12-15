@@ -8,13 +8,12 @@ wind — Wind Stream CLI
 Usage:
   wind <command> [args]
 
-Setup
-  setup      write  Set up wind on this machine
-  auth       write  Manage Wind Stream OAuth connections or explicit PAT credentials
-  status     read   Show readiness of installed coding tools
+Account
+  auth       write  Manage Wind Stream connection
+  usage      read   Show credit balance and metered usage
 
 Factory
-  factory    write  Plan, build, and review Factory work.
+  factory    write  Plan, build, and review Factory work
     wind factory build <owner/repo#number>     Start from a GitHub issue or PR
     wind factory build list                   List your Factory builds
     wind factory build status <build-id>      Check build progress
@@ -23,11 +22,15 @@ Factory
     wind factory accept <session-id>          Accept reviewed work
     wind factory signoff <session-id>         Sign off a verified candidate locally
 
-Coding Agent
+Run
+  run        write  Run coding tasks autonomously
+
+Sessions
+  setup      write  Set up the selected coding agent
   agent      write  Show or set the default coding agent
   up         write  Open or create a session on a release or feature branch
-  run        write  Run bounded coding tasks with afc
   down       write  Write a retrospective for this session
+  status     read   Show readiness of installed coding tools
 
 Additional
   bind       write  Persist the Wind Stream session id to the session manifest
@@ -51,7 +54,7 @@ Effect column: read  leaves nothing behind · write  records, queues, or changes
 
 Run `wind` with no arguments, `--help`, `-h`, or `help` to print the index. The example above shows signed-out help with [experimental commands](#experimental-commands) disabled. For plan-limited commands, Wind checks the grants of the organization associated with your REST credential. This applies to the index, individual help pages and command suggestions. Each command's usage grammar and flags live on its own help page: `wind <command> --help` (or `-h`, or `wind help <command>`). An unrecognized command prints `unknown command: <cmd>` followed by the index, and exits 1. `wind hook` is deliberately absent from the index — it's [plumbing](#plumbing), invoked by coding-agent lifecycle hooks — but `wind help hook` still documents it.
 
-Setup and Coding Agent follow workflow order. Enterprise, Additional, and Experimental list commands alphabetically. Factory and Enterprise appear when your credential grants access to a command in that section.
+Account and Sessions follow workflow order. Factory and Run are Wind's autonomous execution surfaces. Enterprise, Additional, and Experimental list commands alphabetically. Enterprise appears when your credential grants access to a command in that section.
 
 ## Global flags: `--tui` and `--no-tui`
 
@@ -315,7 +318,43 @@ human confirmation (never `--yes`), commits with provenance trailers (`WS:`, `Fa
 `Factory-Attempt:`, `Candidate-SHA256:`), opens or attaches (`--pr`) a pull request, and
 records the sign-off idempotently via `run.signoff` (`mode: "local_cli"`).
 
-See [wind factory](factory.md) for the full Factory guide.
+Embedded repository workflow lane (see [factory.md](factory.md)):
+
+
+```bash
+wind factory install [--into <dir>] [--force]
+wind factory intake | dispatch | sweep | gate-sweep | health | charters | selftest
+wind factory labels [<owner/repo>]
+wind factory gate <pr> | capture <pr> [opened|ready|merged|closed|manual]
+wind factory preflight <owner/repo> <pr>
+wind factory launch <issue> [<base-branch>] [<custom-agent>]
+wind factory triage <run-id>
+wind factory brief "<task title>" [<user-id>…] | share <session-id> [<user-id>…]
+wind factory brief-ref | base-branch <owner/repo> [<base>] | hold | loop-facts | scores-parse | eligible   (input on stdin)
+wind factory no-human <owner/repo> <pr> [--out-json <f>] [--out-md <f>] [--out-ndjson <f>]
+wind factory agent-log parse|emit <log> [options…]
+wind factory otel init|span-start|span-end|event|flush <job> [args…]
+wind factory mcp <method> [<params-json>] | mcp tools/call <tool> [<args-json>]
+wind factory scripts [--into <dir>] [--force]
+```
+
+`wind factory` is the Wind Stream software factory: a person writes a brief in a Wind Stream session titled `FACTORY: …` (or labels an issue `factory-build` + `sprint-ready`), and the factory does the rest — intake opens the issue, dispatch launches the Copilot cloud agent against the repository's `factory-build` branch, the sweep readies the PR, lifts CI, nudges the agent on a dead session or red CI, and hands a green, gate-OK head to a person with the hold table and the no-human proof, while the gate sweep asks the brief session for a verdict on every unjudged head. A person merges. The guide is [wind factory](factory.md); this section is the verb reference.
+
+`install` writes the repository's triggers — the four thin workflows `.github/workflows/windstream-{intake,gate,ci-triage,launch}.yml`, the Copilot hooks under `.github/hooks/`, the `windstream-issue` / `windstream-pr` agents, `.github/copilot-instructions.md`, `.github/copilot/mcp-servers.json`, the issue template, and the two helpers the hooks fall back to inside the Copilot sandbox, where wind is not on PATH (`scripts/factory/brief-ref.sh`, `scripts/factory/ws-mcp.sh`) — into the current git repository (or `--into <dir>`), and adds `.factory/` to its `.gitignore` (the hooks' per-session state). The workflows check out `FACTORY_BASE_BRANCH`, install this wind version from the `windstreamai/wind-cli` release on every run, and call the verbs below, so the mechanics live in wind and move with its version: re-run `install` after upgrading wind to move the pin: a file whose only difference from what this wind ships is the pin is `updated` ("moved the wind pin"; a file written by an earlier wind whose template has since changed is not recognised — windstreamai/wind#332). Any other existing file that differs is kept and reported as `skipped`; `--force` overwrites it — including a file you edited on purpose, such as the triage trigger's `workflows:` list, so after an upgrade move that one file's wind pin by hand. The triggers run only from the default branch's workflow files, so commit them there. No project-scope `.mcp.json` is written: a project `windstream` server shadows the one configured at user scope. An empty `--into` is refused, and a file whose directory is a symlink leading out of the target is a `failed` row (exit 1) while the rest of the set still lands. `install` ends with the once-per-repository steps an admin completes.
+
+Every other verb runs one of the lane's scripts. The scripts ship inside the binary and are unpacked, once per wind version, under `~/.windstream/factory/<version>/scripts/` (`selftest` unpacks the repo-side set beside them under `repo/`, so the guard self-test can reach the hook it tests); the verb execs the script with the current git repository as its working directory (`FACTORY_REPO_ROOT`), so `gh` and `git` see the repository you are in. They need `bash` and `python3` on PATH — macOS, Linux, WSL, or GitHub Actions; a verb refuses up front when either is missing — and the scripts themselves use `gh` (2.88 or later for `launch`), `curl`, and `jq`, and say so when one is absent. On macOS, `intake` and `sweep` also need Homebrew bash (4+) and coreutils (GNU `date`) until windstreamai/wind#330 lands upstream. Everything wind itself says — a refusal, a notice, a failed self-test — goes to stderr; a verb's stdout is its script's (the hooks parse `brief-ref`'s). The scripts also see `WIND_FACTORY_DIR` and `WIND_FACTORY_VERSION` (where the tree was unpacked, and by which wind). The unpack is repaired only when the bundle changes (a digest marker, written last); a tree edited or damaged by hand is restored by removing `~/.windstream/factory/<version>/` and running any verb, and old versions' directories are never pruned. When the environment carries no `WINDSTREAM_MCP_TOKEN` (or `COPILOT_MCP_WINDSTREAM_TOKEN`), your stored wind token is passed as `WINDSTREAM_MCP_TOKEN`, so `wind auth login` is enough to run a verb by hand; `WINDSTREAM_MCP_URL` is then set to the MCP URL of the host `WIND_HOST` names, unless the environment sets it, so the token goes where every other wind command would send it. A token or URL the environment brings itself (GitHub Actions) is left exactly as given. Verbs marked "input on stdin" read what the scripts pipe to them.
+
+- `intake` — `FACTORY:` sessions whose `Repo:` line matches become issues labelled `factory-build` + `sprint-ready`, one per session; it never launches. `dispatch` — the serialized label dispatcher: claims one eligible issue, launches it, and leaves `factory-building` or `factory-failed`; a no-op until `FACTORY_DISPATCH_ENABLED=true`, and `FACTORY_CANARY_ISSUES` is a strict ordered allow-list.
+- `sweep` — the lifecycle, as the factory login (`FACTORY_ASSIGN_TOKEN`), over the pull requests the coding agent opened from this repository (exact login and GitHub's bot flag): ready a finished draft, lift the CI hold (approve the held runs, else an empty commit; never for a head that changes `.github/workflows/` or `.github/actions/` unless `FACTORY_LIFT_WORKFLOW_CHANGES=true`: a person approves that run), nudge a dead session or red CI three times then `factory-stuck`, label `factory-budget` on Copilot's usage limit, and hand a green, gate-OK head to a person once per head: hold table, no-human proof, `factory-ready`, `FACTORY_REVIEWERS`, receipt. `FACTORY_RESUME=true` clears the stops; `FACTORY_SWEEP_DRY_RUN=1` decides and prints, writing nothing.
+- `gate-sweep` — a verdict for every open non-draft head of this repository that the factory has not judged (a fork's pull request is never gated); `gate <pr>` — preflight the immutable head, find the brief through an explicit pointer from someone the factory believes (the guide's *Who the factory believes*), attach the diff between the PR's base commit and that head and the touched files, ask the brief session, post the verdict as a comment signed by the factory login (the workflow token only when the factory has no token of its own) and a `windstream-gate` commit status, score it for `/evals`; a BLOCK is posted as `@copilot` and wakes the agent. `preflight <owner/repo> <pr>` is the head check alone (exit 3 for a non-open PR).
+- `capture <pr> <event>` — the receipt into the brief session, for a same-repository pull request whose brief pointer the factory accepts; on merge or close also the verdict-quality and loop-outcome facts and the executor trace from the Copilot session log.
+- `launch <issue> [base] [agent]` — `gh agent-task create` with the brief pointer the issue carries (the factory's own intake marker, else a visible `Wind Stream session:` line or the issue form's field; never a hidden marker in an issue a person filed) and the base from `base-branch` (argument → `Base branch:` line → `FACTORY_BASE_BRANCH` → default branch) and the custom agent; refuses rather than fall back when the base is not the default branch. `triage <run-id>` — a failed run of the named CI workflow on this repository's own `main`/`release/*` (never a pull request's run or a fork's) becomes a `FACTORY: CI failure` session, an issue, and (when armed) a launch against the failing branch.
+- `brief "<title>" [ids…]` — a factory-owned `FACTORY:` session shared with `FACTORY_SHARE_IDS`; `share <session-id> [ids…]` — share a session the factory owns. `labels [<owner/repo>]` — create or update the factory labels. `health` — both credentials (exit 0 connected, 1 expired, 2 unreachable, 3 MCP token unset, 4 degraded). `charters` — the five eval charters as one NDJSON envelope for `wind eval publish`; it reads them from the repository's own `api/evals/charters/` (or `FACTORY_CHARTERS_DIR`), so it is for repositories that author charters. `selftest` — the lane's seventeen self-tests.
+- `brief-ref`, `base-branch`, `hold`, `loop-facts`, `scores-parse`, `eligible`, `no-human`, `agent-log`, `otel`, `mcp` — the pure parts the scripts call: the brief-pointer rule, base-branch resolution, the hold (`Checks:` lines against the head's CI), the eval facts, the gate's scores block, dispatch selection, the no-human proof, the Copilot session-log reader, the OTLP emitter, the raw JSON-RPC client.
+
+Variables the scripts read: `WINDSTREAM_MCP_TOKEN`, `FACTORY_ASSIGN_TOKEN` (secrets); `FACTORY_BASE_BRANCH` (the old `FACTORY_RELEASE_BRANCH` is honoured while the new one is unset), `FACTORY_ASSIGN_LOGIN`, `FACTORY_SHARE_IDS`, `FACTORY_MENTION_IDS`, `FACTORY_REVIEWERS`, `FACTORY_DISPATCH_ENABLED`, `FACTORY_DISPATCH_LIMIT` (1), `FACTORY_CANARY_ISSUES`, `FACTORY_RESUME`, `FACTORY_RESUME_NUDGES` (3), `FACTORY_CI_NUDGES` (3), `FACTORY_CI_WORKFLOW` (the CI workflow's `name:`, default `CI`), `FACTORY_LIFT_WORKFLOW_CHANGES`, `FACTORY_SWEEP_DRY_RUN`, `FACTORY_AGENT_LOG_FILE`, `FACTORY_OTEL_DIR`, `FACTORY_CHARTERS_DIR`, `FACTORY_EVAL_OWNER` (the owner named in the no-human eval charter; default the factory login), `WINDSTREAM_OTLP_URL`, `WINDSTREAM_MCP_URL`, `WS_MCP_TIMEOUT`.
+
+Exit: 1 with a usage line for an unknown verb, a wrong argument count, a PR or issue number that is not a number, a repository that is not `owner/repo`, a session id that is not `session-<id>`, or an `agent-log` / `otel` operation the script does not have; 1 (message on stderr) when `bash` or `python3` is missing (a missing `gh`, `curl`, or `jq` surfaces as the script's own exit code), or the scripts cannot be unpacked under `~/.windstream`; for `install` and `scripts`, 1 if any file could not be written (the others still land), else 0. For every scripted verb, the script's own exit code.
 
 ## wind attach
 
@@ -534,7 +573,24 @@ The credential location and OS key identity are shared per user and independent 
 
 If the original key cannot be recovered, revoke the old grants through Wind Stream's connected-app management, then run `wind auth reset --all --local` to discard the unusable local store before reconnecting. Both flags are required: this removes **all OAuth connections across deployments**, does not revoke server grants, and preserves PAT credentials, OS keys, manifests and MCP registrations. Existing work must be explicitly rebound afterward. The command also recovers from corrupted ciphertext without decrypting it. A corrupted OS key itself still requires repair in the OS credential manager; reset does not overwrite an existing protection key.
 
-**Automation credentials.** For connected commands such as `wind run`, `wind attach` and `wind sync`, Wind checks `WINDSTREAM_API_KEY` first, then `WIND_TOKEN`, before using the signed-in OAuth connection or a stored personal access token. These environment overrides are temporary. Unset both to use your worktree’s OAuth identity. `wind auth login --token` explicitly selects personal access token login. Wind stops on an OAuth error instead of silently switching credentials.
+**Automation credentials.** For connected commands such as `wind run`, `wind usage`, `wind attach` and `wind sync`, Wind checks `WINDSTREAM_API_KEY` first, then `WIND_TOKEN`, before using the signed-in OAuth connection or a stored personal access token. These environment overrides are temporary. Unset both to use your worktree’s OAuth identity. `wind auth login --token` explicitly selects personal access token login. Wind stops on an OAuth error instead of silently switching credentials.
+
+## wind usage
+
+```bash
+wind usage [--window 24h|7d|30d] [--scope organization|me] [--limit <1..50>] [--json]
+wind usage fund [--print]
+```
+
+`wind usage` reports your Wind Stream account standing, prepaid credit balance, auto-reload status, active in-flight holds, metered usage pulse by surface, and recent settled receipts. It uses Wind Stream's pre-formatted USD amounts directly with no client-side rounding and renders proportional credit and surface-spend bars from exact integer units.
+
+In a human terminal, `wind usage` opens the interactive **Usage & Credits** view (`↑/↓` scroll, `1/2/3` switch `24h`/`7d`/`30d` windows, `s` toggle `organization`/`me` scope for owners and admins, `f` open Billing settings, `r` refresh, `esc` close). Inside an agent session, CI, a pipe, or with `--no-tui`, it prints the inline readout immediately. `--json` always emits the canonical `ws_account` JSON document.
+
+`wind usage fund` opens your organization's Billing dashboard (`/settings/organization/billing` on the active Wind Stream host) in your default browser so you can add prepaid credit or configure auto-reload. Pass `--print` in headless or SSH sessions to print the URL without launching a browser.
+
+Organization owners and admins default to `organization` scope and may pass `--scope me` to inspect only their own activity. Seated members default to `me` scope and see coarse readiness without organization-wide balances. `--window` selects the aggregation window (`24h`, `7d`, or `30d`; default `24h`), and `--limit` (or `--recent`) caps recent settled items (`1..50`; default `10`).
+
+Exit: 0 on success; 1 when not signed in, unauthorized for the requested scope, unable to launch a browser for `fund` without `--print`, or given invalid flags.
 
 ## wind mcp
 
@@ -593,57 +649,56 @@ Exit: always 0 (1 for an unknown flag).
 
 ## wind run
 
-Run a bounded coding task in the current repository with [afc](https://github.com/windstreamai/afc). Install afc separately. Wind requires **afc v0.6.1 or later** before requesting an AI Gateway run or a managed sandbox. Earlier versions can report success after you decline a command or the task reaches its step limit.
+`wind run` is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from scripts, CI, pipelines, or an interactive shell using one Wind Stream sign-in and no separate provider API keys. Connected runs can consume prepaid organization credit.
 
-Build the [tested v0.6.1 source](https://github.com/windstreamai/afc/tree/1c71fe0aba25311d709acea4fc998c781b09b41b) with Rust 1.100.1 or later.
-
-```bash
-cargo +stable install --git https://github.com/windstreamai/afc.git --rev 1c71fe0aba25311d709acea4fc998c781b09b41b afc
-afc --version
-```
-
-If Wind finds an older copy, set `WIND_AFC_BIN` to the absolute path of the new binary. Try the offline demo first. It runs in a temporary workspace and makes no model calls.
+Each foundation model provider's harness optimizes for its own model family. `wind run` gives you a provider-neutral headless agent so you can compare, contrast, and combine frontier models across workflows:
 
 ```bash
-wind run demo
+# Headless structured audit
+wind run -m gpt-6.3-astra -y --json \
+  "Audit error handling across src/ and report structured findings"
+
+# Parallel multi-model design panel: compare three specialist lenses
+wind run -m gemini-4-neon    --read-only -y --json "Architecture audit for <goal>" &
+wind run -m gpt-6.3-astra    --read-only -y --json "Risk & execution audit for <goal>" &
+wind run -m claude-fable-5-2 --read-only -y --json "Validation & rigor audit for <goal>" &
+wait
+
+# Chained multi-model pass: build with one model, polish or verify with another
+wind run -m gpt-6.3-astra    -yq "Implement <spec> and pass the test suite"
+wind run -m claude-opus-5-5  --read-only -y "Review recent changes for edge cases and regressions"
 ```
 
-**With LM Studio**, use afc v0.6.1 or later. [Start the local server](https://lmstudio.ai/docs/developer/core/server) and set `LOCAL_MODEL` to the exact [model ID served by LM Studio](https://lmstudio.ai/docs/developer/openai-compat/models). Choose a model that supports tool calls.
+Explore runnable multi-model recipes — including **The Multi-Model Design Panel**, **Cross-Provider Adversarial Code Review**, **The Builder & The Polisher**, **The Chainsaw & The Lead**, and **Board-Coordinated Parallel Swarms** — in the [Multi-Model Agent Cookbook](https://windstream.dev/cookbook).
 
-```bash
-wind run --byok -m "local/lmstudio/$LOCAL_MODEL" --read-only "Inspect the project and explain how to run its tests."
-```
+Execution controls for headless automation:
 
-The `--byok` flag bypasses Wind Stream authentication and gateway admission. If the server requires authentication, set `LM_STUDIO_API_TOKEN` in the environment. For a custom server, pass its full [Responses URL](https://lmstudio.ai/docs/developer/openai-compat/responses) with `--endpoint`. The default is `http://localhost:1234/v1/responses`.
-
-Connected tasks use your Wind Stream account and can consume prepaid credit. These examples use Gemini 4 Hydrogen on the Wind Stream v2.8.0 AI Gateway. Use `-m` to select another model available to your organization.
-
-```bash
-wind run "Explain the failing parser test" -m gemini-4-hydrogen --read-only
-wind run "Fix the failing parser test" -m gemini-4-hydrogen --max-steps 8 --worktree
-```
-
-Review proposed commands before approving them. Use `--read-only` for inspection or `--allow-path <glob>` to restrict edits. See `wind run --help` for model, budget and execution flags.
-
-For `--worktree`, start at the root of a Git checkout with at least one commit, or select it with `-C <root>`. AFC checks the worker's patch against the allowed paths and applies it to your checkout before reporting success. A conflict or rejected patch fails the run.
-
-LM Studio and Wind-managed leases each require afc v0.6.1 or later, including with `--worktree`. For tasks using neither, use afc v0.6.0 or later with `--worktree` or v0.5.1 or later without it. Supplying your own execution URL bypasses the sandbox lease only. Wind still requires v0.6.1 if it requests an AI Gateway run.
+- **Model discovery and reasoning effort.** Run `wind run models [--provider <openai|anthropic|gemini>] [--json]` to inspect available OpenAI, Anthropic, and Gemini models, supported reasoning efforts (`low`, `medium`, `high`, `xhigh`, or `none`), and per-1M-token rates. Select any model and optional effort suffix with `-m <model>[-effort]`, such as `-m gemini-4-neon-xhigh`, or pass `--effort <level>`.
+- **Workspace scope and isolation.** Pass `--read-only` for zero-mutation analysis and reviews, or `--allow-path <glob>` to restrict edits to matching relative paths. With `--worktree` from a Git checkout root with at least one commit, or selected via `-C <root>`, `wind run` works in an isolated checkout, checks the patch against allowed paths, and applies it only on clean success.
+- **Policy, budgets, and headless approval.** Govern runs with `--charter <file>`, cap steps with `--max-steps <n>` — defaulting to 20 and supporting up to 100 on connected runs — cap token spend with `--max-tokens`, cap the connected credit reservation in USD with `--max-budget <usd>`, and pass `-y` or `--yes` for headless command approval; `--max-budget-dollars` and `--max-budget-cents` are also accepted. Set `WIND_MODEL` or `WIND_PROVIDER` for environment defaults.
+- **Metered settlement, parallel coordination, and receipts.** Connected runs print the credit hold on admission, release unused holds on completion, and print a sealed `Settlement` summary with model and sandbox line items plus account alerts on `stderr`; `-q` keeps `stdout` to the three-line quiet summary and suppresses reservation and settlement chatter. `--json` and `--output-dir <dir>` embed the canonical `airun_…` run ID and Ed25519-signed `run_receipt` for `wind run inspect <run.json>`, and `wind usage` shows your live credit balance and settled `wind-run` history. Coordinate concurrent headless workers over a shared message and path-claim board via `wind run board` with `--board <path> --as <name>`.
 
 ```text
-wind run [code] "<task>" [-m <model>] [flags]
-wind run board <post|read|claim|release|claims> [args…]
-wind run demo [--output-dir <dir>] [--json] [-q|--quiet]
+wind run "<task>" [-m <model>] [flags]
+wind run models [--provider <openai|anthropic|gemini>] [--json]
+wind run board [<post|read|claim|release|claims>] [args…]
 wind run inspect <run.json> [--json] [-q|--quiet]
 ```
 
-- Wind generates a fresh AI Gateway session ID for each task, even in a bound worktree. To retry the same active run, supply its session ID with `--session-id`. Wind checks that flag first, then `AFC_SESSION_ID`, then `WIND_SESSION_ID`. Reusing a closed run’s ID returns `409 session_conflict`. For a new task, omit the flag and unset both variables.
-- `--byok` and `--offline` bypass Wind Stream authentication and let afc use its own provider settings. A provider request can still incur charges. Use `wind run demo` for a zero-key example.
-- `--farm <exec-url>` or `--exec-endpoint <url>` uses an existing `afc.exec.v1` endpoint. You can supply its teardown URL with `--farm-teardown <url>`. This form works by default and creates no managed sandbox lease.
-- `--farm` without a URL, `--farm managed` and `--farm=managed` request a managed sandbox. See [experimental commands](#experimental-commands).
+- Wind generates a fresh AI Gateway session ID for each task. Pass `--session-id` or set `WIND_SESSION_ID` only to retry an active run; reusing a closed run’s ID returns `409 session_conflict`.
+- Pass `--byok` with your own provider keys or a custom `--endpoint`, or pass `--offline`, to run without Wind Stream authentication.
+
+**Runtime setup.** Homebrew (`brew install windstreamai/tap/wind` / `brew upgrade wind`) and the native installer (`install.sh`) bundle the [`afc`](https://github.com/windstreamai/afc) `v0.6.2` runtime automatically (`v0.6.2+` required for `xhigh` reasoning effort and live per-turn spend telemetry, `v0.6.1+` minimum for connected runs, and `v0.6.0+` for unmanaged `--worktree`). For manual standalone installs, download `afc-<platform>` from the matching `windstreamai/wind-cli` release into `~/.windstream/bin` or build the [tested v0.6.2 source](https://github.com/windstreamai/afc/tree/45d88d2cf1cd34354cbfd835d8f640c913bb4b9f) with Rust 1.100.1+:
+
+```bash
+cargo +stable install --git https://github.com/windstreamai/afc.git --rev 45d88d2cf1cd34354cbfd835d8f640c913bb4b9f afc
+```
+
+Package-bundled `afc` takes precedence over older copies in `~/.local/bin` or `PATH`; set `WIND_AFC_BIN` only when you want to point at a custom `v0.6.2+` binary.
 
 ## Experimental commands
 
-Set `WIND_EXPERIMENTAL=1` for the invocation to enable Farm, Trail, Tri and managed execution in Run. This also enables their help pages and suggestions. Every other value leaves them disabled. A disabled command exits 1 before running a companion or requesting a lease. Organization permissions still apply.
+Set `WIND_EXPERIMENTAL=1` for the invocation to enable Farm, Trail, Tri, and `wind run --farm`. This also enables their help pages and suggestions. Every other value leaves them disabled. A disabled command exits 1 before starting a runtime or requesting a lease. Organization permissions still apply.
 
 ```bash
 WIND_EXPERIMENTAL=1 wind --help
@@ -654,11 +709,11 @@ WIND_EXPERIMENTAL=1 wind tri demo --json
 
 In PowerShell, use `$env:WIND_EXPERIMENTAL = "1"` for the current shell and `Remove-Item Env:WIND_EXPERIMENTAL` to turn it off.
 
-Wind looks for each companion at its explicit path (`WIND_AFC_BIN`, `WIND_HOURGLASS_BIN`, `WIND_TRAIL_BIN` or `WIND_TRI_BIN`), then in `~/.windstream/bin`, `~/.local/bin` and finally on `PATH`. Install only the companions you use.
+Wind looks for each companion at its explicit override (`WIND_AFC_BIN`, `WIND_HOURGLASS_BIN`, `WIND_TRAIL_BIN` or `WIND_TRI_BIN`), then in the package's bundled `libexec/bin`, `~/.windstream/bin`, `~/.local/bin` and finally on `PATH`. `afc` and `hourglass` ship automatically with Homebrew and the native installer; install `trail` and `tri` binaries separately if you use them.
 
 ### wind farm
 
-Install [Hourglass](https://github.com/windstreamai/hourglass/releases) v0.5.1 for `wind farm`. These commands require `WIND_EXPERIMENTAL=1`.
+Homebrew and the native installer bundle [Hourglass](https://github.com/windstreamai/hourglass/tree/2f09689ab55517fd048954e8763a70eaeb811c0e) `v0.5.1` automatically (for manual standalone installs, place `hourglass-<platform>` from the `windstreamai/wind-cli` release into `~/.windstream/bin`). These commands require `WIND_EXPERIMENTAL=1`.
 
 ```bash
 wind farm serve | mcp | bench | stats | providers | verify-receipt [hourglass flags…]
@@ -672,7 +727,7 @@ wind farm down|destroy <sandbox>
 
 Choose `--local` for standalone execution. Use `--managed` for the Wind Stream Execution Gateway. With `WINDSTREAM_API_KEY` set, sandbox and provider operations use that gateway by default unless you pass `--local`. A custom `--gateway <url>` must match your active Wind Stream or paired AI Gateway origin.
 
-To let Wind request a sandbox for one connected task, use `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm`. You can request resources with `--os`, `--gpu` and `--min-vram-gb`. Wind requests teardown when the run ends. Managed execution can incur sandbox charges in addition to model usage.
+To let Wind request a managed sandbox for one connected task, use `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm` (or `--farm=managed`), optionally requesting resources with `--os`, `--gpu`, and `--min-vram-gb`; Wind settles teardown when the run ends. Managed execution can incur sandbox charges in addition to model usage. To target an existing remote sandbox endpoint instead, pass `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm <exec-url> [--farm-teardown <url>]`.
 
 ### wind trail
 
