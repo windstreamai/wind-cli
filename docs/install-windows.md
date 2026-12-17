@@ -15,7 +15,7 @@
 
 ### Direct download
 
-Download `wind-windows-x64.exe`, `afc-windows-x64.exe` (for `wind run`), `hourglass-windows-x64.exe` (optional, for experimental `wind farm`), and `SHA256SUMS` from
+Download `wind-windows-x64.exe`, `afc-windows-x64.exe`, `hourglass-windows-x64.exe`, and `SHA256SUMS` from
 [Releases](https://github.com/windstreamai/wind-cli/releases) into the same folder.
 Once the repository is public, this needs no GitHub login. Until then, download
 with the authenticated GitHub CLI:

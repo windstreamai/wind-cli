@@ -24,7 +24,7 @@ wind setup
 
 See the [coding agent setup guide](docs/agents.md) for agent-specific notes and verification.
 
-[`wind run`](docs/commands.md#wind-run) is Wind's headless coding agent: execute autonomous tasks, cross-provider reviews, parallel multi-model panels, and chained workflows across OpenAI, Anthropic, and Gemini from one Wind Stream sign-in; explore recipes in the [Multi-Model Cookbook](https://windstream.dev/cookbook). [Experimental commands](docs/commands.md#experimental-commands) `farm`, `trail`, `tri`, and `wind run --farm` require `WIND_EXPERIMENTAL=1`.
+[`wind run`](docs/run.md) is Wind's headless coding agent with access to state-of-the-art models: execute autonomous tasks, cross-provider reviews, parallel multi-model panels, and pipeable workflows from one Wind Stream sign-in; explore recipes in the [Multi-Model Cookbook](https://windstream.dev/cookbook).
 
 ## Install
 

@@ -19,10 +19,11 @@ wind up <release> my-feature
 | [Connect your coding agent](agents.md) | Sign up, sign in, and configure Claude Code, Codex, or Antigravity CLI |
 | [Install (macOS / Linux)](install.md) | Binary install, wind setup, verification |
 | [Install (Windows)](install-windows.md) | PowerShell-first install, Windows gotchas |
-| [Getting started](getting-started.md) | The session lifecycle: up → work → down |
+| [Getting started](getting-started.md) | Headless runs and the interactive session lifecycle: up → work → down |
+| [wind run](run.md) | Headless coding agent with access to state-of-the-art models |
+| [wind factory](factory.md) | The software factory: a Wind Stream brief becomes a gated, evidenced pull request handed to a reviewer |
 | [Command reference](commands.md) | Every verb: synopsis, flags, behavior |
 | [wind proxy](proxy.md) | Shadow one service behind another, score the parity window |
-| [wind factory](factory.md) | The software factory: a Wind Stream brief becomes a gated, evidenced pull request handed to a reviewer |
 | [What a trace contains](trace.md) | Everything the SessionEnd trace ships, listed up front |
 | [Troubleshooting](troubleshooting.md) | Symptom-first fixes |
 

@@ -2,7 +2,7 @@
 
 `wind` brings autonomous execution and connected sessions to your terminal:
 
-- **Run (`wind run`)** is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from any repository, script, or pipeline with one Wind Stream sign-in and no provider API keys.
+- **Run (`wind run`)** is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from any repository, script, or pipeline with one Wind Stream sign-in and no provider API keys; see [wind run](run.md).
 - **Factory (`wind factory`)** commissions, reviews, and signs off cloud Factory builds from GitHub issues and Wind Stream briefs; see [wind factory](factory.md).
 - **Sessions (`wind up`, `wind down`, `wind agent`)** bracket interactive work in Claude Code, Codex, or Antigravity CLI, connecting worktrees to Wind Stream and returning traces automatically.
 
@@ -20,7 +20,7 @@ wind run -m gpt-6.3-astra -y --json "Audit error handling across src/ and summar
 wind run -m gemini-4-neon --worktree -y "Fix the failing parser test"
 ```
 
-Because `wind run` is provider-neutral, you can compare frontier models in parallel, run cross-provider code reviews, chain specialized models sequentially, and coordinate workers over `wind run board`. See [wind run](commands.md#wind-run) and the [Multi-Model Agent Cookbook](https://windstream.dev/cookbook).
+Because `wind run` is provider-neutral, you can compare frontier models in parallel, run cross-provider code reviews, chain specialized models sequentially, and coordinate workers over `wind run board`. See [wind run](run.md), [the command reference](commands.md#wind-run), and the [Multi-Model Agent Cookbook](https://windstream.dev/cookbook).
 
 ## Interactive sessions
 

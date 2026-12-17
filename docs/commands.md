@@ -52,9 +52,9 @@ Global flags (any position)
 Effect column: read  leaves nothing behind · write  records, queues, or changes something (details on each command's --help)
 ```
 
-Run `wind` with no arguments, `--help`, `-h`, or `help` to print the index. The example above shows signed-out help with [experimental commands](#experimental-commands) disabled. For plan-limited commands, Wind checks the grants of the organization associated with your REST credential. This applies to the index, individual help pages and command suggestions. Each command's usage grammar and flags live on its own help page: `wind <command> --help` (or `-h`, or `wind help <command>`). An unrecognized command prints `unknown command: <cmd>` followed by the index, and exits 1. `wind hook` is deliberately absent from the index — it's [plumbing](#plumbing), invoked by coding-agent lifecycle hooks — but `wind help hook` still documents it.
+Run `wind` with no arguments, `--help`, `-h`, or `help` to print the index. The example above shows signed-out help. For plan-limited commands, Wind checks the grants of the organization associated with your REST credential. This applies to the index, individual help pages and command suggestions. Each command's usage grammar and flags live on its own help page: `wind <command> --help` (or `-h`, or `wind help <command>`). An unrecognized command prints `unknown command: <cmd>` followed by the index, and exits 1. `wind hook` is deliberately absent from the index — it's [plumbing](#plumbing), invoked by coding-agent lifecycle hooks — but `wind help hook` still documents it.
 
-Account and Sessions follow workflow order. Factory and Run are Wind's autonomous execution surfaces. Enterprise, Additional, and Experimental list commands alphabetically. Enterprise appears when your credential grants access to a command in that section.
+Account and Sessions follow workflow order. Factory and Run are Wind's autonomous execution surfaces. Enterprise and Additional list commands alphabetically. Enterprise appears when your credential grants access to a command in that section.
 
 ## Global flags: `--tui` and `--no-tui`
 
@@ -649,7 +649,7 @@ Exit: always 0 (1 for an unknown flag).
 
 ## wind run
 
-`wind run` is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from scripts, CI, pipelines, or an interactive shell using one Wind Stream sign-in and no separate provider API keys. Connected runs can consume prepaid organization credit.
+`wind run` is Wind's headless coding agent. Execute tasks autonomously across OpenAI, Anthropic, and Gemini models from scripts, CI, pipelines, or an interactive shell using one Wind Stream sign-in and no separate provider API keys. Connected runs can consume prepaid organization credit. See [wind run](run.md) for the dedicated guide and multi-model workflows.
 
 Each foundation model provider's harness optimizes for its own model family. `wind run` gives you a provider-neutral headless agent so you can compare, contrast, and combine frontier models across workflows:
 
@@ -695,73 +695,6 @@ cargo +stable install --git https://github.com/windstreamai/afc.git --rev 45d88d
 ```
 
 Package-bundled `afc` takes precedence over older copies in `~/.local/bin` or `PATH`; set `WIND_AFC_BIN` only when you want to point at a custom `v0.6.2+` binary.
-
-## Experimental commands
-
-Set `WIND_EXPERIMENTAL=1` for the invocation to enable Farm, Trail, Tri, and `wind run --farm`. This also enables their help pages and suggestions. Every other value leaves them disabled. A disabled command exits 1 before starting a runtime or requesting a lease. Organization permissions still apply.
-
-```bash
-WIND_EXPERIMENTAL=1 wind --help
-WIND_EXPERIMENTAL=1 wind farm providers --local
-WIND_EXPERIMENTAL=1 wind trail demo
-WIND_EXPERIMENTAL=1 wind tri demo --json
-```
-
-In PowerShell, use `$env:WIND_EXPERIMENTAL = "1"` for the current shell and `Remove-Item Env:WIND_EXPERIMENTAL` to turn it off.
-
-Wind looks for each companion at its explicit override (`WIND_AFC_BIN`, `WIND_HOURGLASS_BIN`, `WIND_TRAIL_BIN` or `WIND_TRI_BIN`), then in the package's bundled `libexec/bin`, `~/.windstream/bin`, `~/.local/bin` and finally on `PATH`. `afc` and `hourglass` ship automatically with Homebrew and the native installer; install `trail` and `tri` binaries separately if you use them.
-
-### wind farm
-
-Homebrew and the native installer bundle [Hourglass](https://github.com/windstreamai/hourglass/tree/2f09689ab55517fd048954e8763a70eaeb811c0e) `v0.5.1` automatically (for manual standalone installs, place `hourglass-<platform>` from the `windstreamai/wind-cli` release into `~/.windstream/bin`). These commands require `WIND_EXPERIMENTAL=1`.
-
-```bash
-wind farm serve | mcp | bench | stats | providers | verify-receipt [hourglass flags…]
-wind farm sandbox <create|exec|write-file|read-file|status|drain|destroy> [args…]
-wind farm up|create [args…]
-wind farm exec <sandbox> [-- <command…>]
-wind farm status <sandbox>
-wind farm drain <sandbox>
-wind farm down|destroy <sandbox>
-```
-
-Choose `--local` for standalone execution. Use `--managed` for the Wind Stream Execution Gateway. With `WINDSTREAM_API_KEY` set, sandbox and provider operations use that gateway by default unless you pass `--local`. A custom `--gateway <url>` must match your active Wind Stream or paired AI Gateway origin.
-
-To let Wind request a managed sandbox for one connected task, use `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm` (or `--farm=managed`), optionally requesting resources with `--os`, `--gpu`, and `--min-vram-gb`; Wind settles teardown when the run ends. Managed execution can incur sandbox charges in addition to model usage. To target an existing remote sandbox endpoint instead, pass `WIND_EXPERIMENTAL=1 wind run "Run the tests" -m gemini-4-hydrogen --farm <exec-url> [--farm-teardown <url>]`.
-
-### wind trail
-
-This experiment requires access to Trail v0.2.1. Install it separately and set `WIND_EXPERIMENTAL=1`. Capture a file with `wind trail snapshot screenshot.png`. Use `wind trail list` to find captures, `wind trail tui` to inspect them in a Unix terminal, or `wind trail view --out-dir viewer.html` to write a local viewer. Use `wind trail help snapshot` to see the installed companion's options.
-
-```text
-wind trail [--store-dir <dir>] [--no-keychain] <snapshot|tui|list|view|diff|publish|verify|demo> [args…]
-```
-
-To compare two versions of a JSONL report, capture each version in the same stream and select the step numbers from `list`.
-
-```bash
-wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
-# Regenerate report.jsonl, then capture the second version.
-wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
-wind trail list --stream checks --jsonl
-wind trail diff 1 2 --stream checks --jsonl
-```
-
-Wind removes `WINDSTREAM_API_KEY` and Wind tokens from the child environment. Trail can still use its own macOS Keychain lookup unless you pass `--no-keychain`. Configure hosted storage separately, for example with `TRAIL_STORE_URL` and `TRAIL_STORE_TOKEN`.
-
-### wind tri
-
-Install [Tri](https://github.com/windstreamai/tri/releases) and set `WIND_EXPERIMENTAL=1`. Use `wind tri demo --json` to inspect a sample receipt offline.
-
-```bash
-wind tri triage [SOURCE] [--repo <path>] [--sha <sha>] [--out <receipt.json>] [--attach[=<path>]] [tri flags…]
-wind tri review <receipt.json> [--out <receipt.json>] [--attach[=<path>]]
-wind tri inspect <target> [tri flags…] [--attach=<path>]
-wind tri apply <receipt.json> [--dry-run | --execute] [tri flags…]
-wind tri demo [--json]
-```
-
-`apply` previews changes unless you pass `--execute`. To upload a receipt after a successful run, use `--attach` in a bound worktree with access to `wind attach`. Omit it to keep the receipt local.
 
 ## wind --version
 
