@@ -45,7 +45,13 @@ Fix: find every `wind` on `PATH` (`which wind` on macOS / Linux, or `where wind`
 
 `wind run` checks that the installed `afc` runtime meets the minimum version required for the run (`v0.6.2+` for `xhigh` reasoning effort, `v0.6.1+` for connected Wind Stream runs and LM Studio, and `v0.6.0+` for unmanaged `--worktree`), stopping cleanly before starting the task or allocating a lease if an older binary is found.
 
-Upgrade `wind` via `brew upgrade wind` or the native `install.sh` installer to get the bundled `afc` `v0.6.2` (and `hourglass` `v0.5.1`) runtime automatically. Package-bundled companions take precedence over older copies in `~/.local/bin` or `PATH`. If `WIND_AFC_BIN` points to an older override, unset `WIND_AFC_BIN` or point it to an updated binary; see the [runtime setup instructions](commands.md#wind-run).
+Upgrade `wind` via `brew upgrade wind` or the native `install.sh` installer to get the bundled `afc` `v0.6.2` and `hourglass` `v0.6.0` runtimes automatically. Package-bundled companions take precedence over older copies in `~/.local/bin` or `PATH`. If `WIND_AFC_BIN` points to an older override, unset `WIND_AFC_BIN` or point it to an updated binary; see the [runtime setup instructions](commands.md#wind-run).
+
+## `wind farm` finds an older Hourglass
+
+Check `wind farm --version`. Homebrew and the native installer include `hourglass` `v0.6.0`. If `WIND_HOURGLASS_BIN` points to an older binary, unset it or point it to the matching version. For manual installs, download the Hourglass asset from the same Wind release and follow [Install Wind CLI](install.md).
+
+Use `wind farm providers --local` to check standalone providers. For [Modal Windows commands](commands.md#modal-windows-commands), enable the local bridge and provider or verify that `wind farm providers` lists `modal_windows` as available.
 
 ## An interrupted or failed `wind run --worktree`
 

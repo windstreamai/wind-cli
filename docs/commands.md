@@ -18,6 +18,7 @@ Factory
     wind factory build list                   List your Factory builds
     wind factory build status <build-id>      Check build progress
     wind factory review <session-id>          Review prepared work
+    wind factory diff <session-id>            Inspect a verified candidate diff
     wind factory approve <id>…                Approve one or more prepared plans
     wind factory accept <session-id>          Accept reviewed work
     wind factory signoff <session-id>         Sign off a verified candidate locally
@@ -27,6 +28,9 @@ Run
 
 Farm
   farm       write  Provision and route sandboxes across local and cloud providers
+
+Review
+  review     write  Run a grounded, SHA-pinned code review and verify or apply its receipt
 
 Sessions
   setup      write  Set up the selected coding agent
@@ -38,11 +42,14 @@ Sessions
 Additional
   bind       write  Persist the Wind Stream session id to the session manifest
   connect    write  Connect this repo to a Wind Stream session
+  diff       read   Inspect a diff or candidate bundle locally (zero LLM)
   doctor     write  Capture diagnostics for a bug report
   mcp        write  Run the local OAuth MCP bridge or print its secret-free configuration
   open       read   Open this session's Wind Stream page or any Wind Stream ID in the browser
   sync       write  Deliver what is waiting to upload, or see why it is waiting
   trace      read   Inspect wind's system trace, or brief this seat's agent sessions
+  trail      write  Capture workstream snapshots and verify SHA-pinned PR evidence
+  tri        write  Triage, review, inspect, and apply tracker receipts
 
 Learn more
   wind <command> --help    Show usage and flags for a command
@@ -295,6 +302,7 @@ wind factory build resume <build-id> [--json]
 wind factory build abort <build-id> [--json]
 wind factory build retarget <build-id> --base <branch> [--branch <branch>] [--handoff <id>] [--json]
 wind factory review <id>… [--json]
+wind factory diff <session-or-build-id> [--candidate-sha256 <sha256>] [--web] [--port <p>] [--out <path>] [--split | --unified] [--json | --patch]
 wind factory approve <id>… [--propose | --confirm --input TEXT] [--fallback ID… | --no-fallbacks] [--json]
 wind factory revise <id> --message TEXT [--propose | --confirm --input TEXT] [--json]
 wind factory accept|close|restart <id>… [--propose | --confirm --input TEXT] [--json]
@@ -699,31 +707,114 @@ cargo +stable install --git https://github.com/windstreamai/afc.git --rev 45d88d
 
 Package-bundled `afc` takes precedence over older copies in `~/.local/bin` or `PATH`; set `WIND_AFC_BIN` only when you want to point at a custom `v0.6.2+` binary.
 
+Wind looks for each companion at its explicit override (`WIND_AFC_BIN`, `WIND_HOURGLASS_BIN`, `WIND_LOUPE_BIN`, `WIND_TRAIL_BIN` or `WIND_TRI_BIN`), then in the package's bundled `libexec/bin`, `~/.windstream/bin`, `~/.local/bin` and finally on `PATH`. `afc` and `hourglass` ship automatically with Homebrew and the native installer. Install `loupe`, `trail`, and `tri` binaries separately if you use them.
+
+**Run a task in a sandbox.** With `WIND_MODEL` set, use `wind run "Run the tests" --farm` for one connected task. Wind requests a managed sandbox and settles teardown when the task ends. `--farm managed` and `--farm=managed` are equivalent. You can request resources with `--os`, `--gpu` and `--min-vram-gb`. The gateway selects the sandbox provider. On `wind run`, `--provider` selects the model provider. Sandbox charges can apply in addition to model usage.
+
+For an existing execution endpoint, pass `wind run "Run the tests" --farm <exec-url> [--farm-teardown <url>]`. Use HTTPS or loopback HTTP. Command approvals still apply.
+
 ## wind farm
 
-`wind farm` provisions and routes isolated execution sandboxes across local containers, microVMs, and cloud GPUs, and exposes standalone HTTP/SSE (`wind farm serve`) and stdio MCP (`wind farm mcp`) servers. See [wind farm](farm.md) for the dedicated guide and [`wind run --farm`](run.md) integration.
-
-```text
-wind farm serve | mcp | bench | stats | providers [hourglass flags…]
-wind farm sandbox <create|exec|write-file|read-file|status|drain|destroy> [args…]
-wind farm up|create [args…]                 (= sandbox create)
-wind farm exec <sandbox> [-- <command…>]    (= sandbox exec)
-wind farm status <sandbox>                  (= sandbox status)
-wind farm down|destroy <sandbox>            (= sandbox destroy)
-```
-
-- **First-party Wind Stream Execution Gateway vs `--local`.** Sandbox, provider, benchmark, and stats commands run on Wind Stream's Execution Gateway (`https://ai.windstream.ai/v1`) by default using your Wind Stream sign-in (`wind auth login` or `WINDSTREAM_API_KEY`), with credentials passed via environment variables only (never `argv`). Pass `--local` to run standalone against your local Docker Engine or `hourglass.toml` with Wind Stream credentials scrubbed (`--managed` remains accepted as an explicit synonym for the default).
-- **`serve`, `mcp`, and `verify-receipt` are local-only.** They run your own local HTTP/SSE daemon, stdio MCP server, or offline Ed25519 receipt check and refuse `--managed` and `--gateway`.
-- **Flags before `--`.** Wind strips `--local`, `--managed`, and `--gateway <url>` before `--` and forwards remaining flags (such as `--os`, `--min-isolation`, `--gpu`, `--min-vram-gb`, `--egress`, `--format json`) and everything after `--` directly to `hourglass`.
-
-**Runtime setup.** Homebrew (`brew install windstreamai/tap/wind` / `brew upgrade wind`) and the native installer (`install.sh`) bundle the [`hourglass`](https://github.com/windstreamai/hourglass) `v0.5.1` runtime automatically. For manual standalone installs, download `hourglass-<platform>` from the matching `windstreamai/wind-cli` release into `~/.windstream/bin` or build the [tested v0.5.1 source](https://github.com/windstreamai/hourglass/tree/2f09689ab55517fd048954e8763a70eaeb811c0e) with Rust:
+Homebrew and the native installer bundle [Hourglass](https://github.com/windstreamai/hourglass/tree/d4ae5f6c9bde1262a2144bfa257d51396ec2e174) `v0.6.0`. For manual installs, place the matching `hourglass-<platform>` release binary in `~/.windstream/bin` as `hourglass`. Use `wind farm --version` to check which companion Wind found, and see [Wind Farm](farm.md) for the dedicated workflow guide.
 
 ```bash
-cargo +stable install --git https://github.com/windstreamai/hourglass.git --rev 2f09689ab55517fd048954e8763a70eaeb811c0e hourglass-cli
+wind farm preflight [--local|--managed] [--provider <id>] [--image <img>] [--platform <os/arch>] [--pull never|missing|always] [--egress none|allowlist|full] [--json]
+wind farm run [--local|--managed] [--workload <id>] [--idempotency-key <key>] [--input <path[:/workspace/…]>] [--output-dir <dir>] [--max-budget <usd>] [--json] -- <command…>
+wind farm reconcile <attempt_id> [--cleanup] [--local|--managed] [--json]
+wind farm event <attempt_id> --kind <graded|selected|discarded|held|rejected|promoted|purged> [--data <json>] [--idempotency-key <key>] [--local|--managed] [--json]
+wind farm serve | mcp | bench | stats | providers | verify-receipt [hourglass flags…]
+wind farm sandbox <create|exec|write-file|read-file|status|drain|destroy> [args…]
+wind farm up|create [args…]
+wind farm exec <sandbox> [-- <command…>]
+wind farm status <sandbox>
+wind farm drain <sandbox>
+wind farm down|destroy <sandbox>
+wind farm diff --bundle <candidate> [--web [--port <p>] | --json | --patch] [--receipt <f>] [--file <path[:line]>]
 ```
 
-Package-bundled `hourglass` takes precedence over older copies in `~/.local/bin` or `PATH`; set `WIND_HOURGLASS_BIN` only when you want to point at a custom binary.
+Sandbox, provider, benchmark, and stats commands (`sandbox`, `up`/`create`, `exec`, `status`, `drain`, `down`/`destroy`, `providers`, `bench`, `stats`) run first-party on Wind Stream's Execution Gateway (`https://ai.windstream.ai/v1`) by default using your Wind Stream sign-in (`wind auth login` or `WINDSTREAM_API_KEY`, with `WINDSTREAM_ORG` or `WINDSTREAM_ORGANIZATION_ID` to select an organization). Pass `--local` to use your own Hourglass configuration and provider credentials (`serve`, `mcp`, and `verify-receipt` always run locally). Explicit `--local` preflight and runs never fall through silently to paid managed execution; host image pull policy (`--pull`) and guest network isolation (`--egress`) are independent controls. A custom `--gateway <url>` must match your active Wind Stream or paired AI Gateway origin. Use `wind farm diff --bundle <candidate>` to inspect a portable candidate bundle locally in `loupe` with credentials scrubbed.
 
+### Lifecycle runs, reconciliation, and events
+
+Use `wind farm preflight` to inspect route, Docker socket, cached digest, host vs. image platform, pull policy, and egress (or live managed providers, pricing, and account readiness with `--managed`) before provisioning.
+
+Use `wind farm run` for a single execution that stages `--input` files or stdin (`-:/workspace/...`), runs the guest command, captures outputs, always attempts teardown while preserving both execution and cleanup errors, and records an attempt record and `farm.event.v1` events under `~/.windstream/farm`. Pass `--idempotency-key <key>` to prevent duplicate execution on retries. If a response drops or teardown is unconfirmed, run `wind farm reconcile <attempt_id> [--cleanup]` to verify terminal state and settlement without re-running the workload.
+
+Use `wind farm event <attempt_id> --kind <kind>` to append lightweight, zero-payload host decisions (`graded`, `selected`, `discarded`, `held`, `rejected`, `promoted`, `purged`) correlated to the immutable execution receipt.
+
+### Modal Windows commands
+
+Check `wind farm providers` first. Only use the connected example if the gateway advertises `modal_windows` as available to your organization. You can also request `wind farm up --os windows` to let the gateway choose a compatible provider. The Modal Windows adapter runs commands such as PowerShell. Omit `--image` to use the provider's Windows image. Worker mode, custom images and GPUs are unavailable.
+
+```bash
+wind farm up --os windows --provider modal_windows
+# Set id to the sandbox_id returned by the create command.
+wind farm exec --provider modal_windows "$id" -- powershell.exe -NoProfile -Command "Get-Date"
+wind farm down --provider modal_windows "$id"
+```
+
+For standalone use, [configure the Modal bridge](https://github.com/windstreamai/hourglass/tree/d4ae5f6c9bde1262a2144bfa257d51396ec2e174/bridges/modal-node#windows-server-2025) with `MODAL_WINDOWS_ENABLED=1` and enable `[providers.modal_windows]` in `hourglass.toml`. Check `wind farm providers --local`, then run `wind farm up --local --os windows --provider modal_windows` (passing `--local` on `exec` and `down` too). Keep the bridge running until teardown.
+
+## wind review
+
+Run a SHA-pinned code review over a separately installed `loupe` companion (`v0.3.0+`), verify a sealed `loupe.receipt.v1` artifact against a PR head SHA, or apply review comments (`--dry-run` by default unless `--execute` is explicit).
+
+```bash
+wind review [target] [--bundle <path>] [-m|--model <slug>] [--slice-model <slug>] [--effort low|medium|high|xhigh] [--max-budget <usd>] [--deliberate] [--out <receipt.json>] [--handoff-out <path>] [--json] [--fail-on-block] [--no-grounding] [--context-pack <file>] [--no-keychain] [--fixture | --byok [--provider openai|gemini|anthropic] [--endpoint <url>]]
+wind review verify --repo <owner/repo> --pr <number> --sha <head-sha> [--receipt <file>] [--tree-sha <sha>] [--base-sha <sha>] [--json]
+wind review apply <receipt.json> --repo <owner/repo> --pr <number> [--sha <head-sha>] [--dry-run | --execute] [--json]
+```
+
+`wind review` slices the diff via `loupe slice --json`, executes grounded inference through Wind Stream's AI Gateway (`google/gemini-4-carbon` orchestrator and `google/gemini-4-hydrogen` parallel slice workers by default), validates duplicate-key and slice completeness before sealing via `loupe seal` (with a 1-shot anchor repair retry), and prints an 80/18/2 handoff (`Fix · Decision · Note`) plus signed settlement receipts. Pass `--byok` to call OpenAI, Anthropic, or Gemini directly with your own API key, or `--fixture` for a `$0` zero-LLM offline walkthrough.
+
+## wind diff
+
+Inspect a git diff, GitHub PR URL, or portable candidate bundle locally at `$0` (zero LLM) through a separately installed `loupe` companion (`v0.3.0+`).
+
+```bash
+wind diff [target] [--bundle <path>] [--receipt <file>] [--file <path[:line]>] [--split | --unified]
+wind diff [target] [--bundle <path>] --web [--receipt <file>] [--port <p>] [--out <dir-or-html>]
+wind diff [target] [--bundle <path>] --json | --patch [--out <bundle.json>]
+```
+
+Wind scrubs its own credentials from `loupe`'s environment. Pass `--receipt <file>` to overlay findings from a sealed `loupe.receipt.v1` JSON file in the terminal or `--web` HTML viewer.
+
+## wind trail
+
+Capture local workstream steps, inspect JSONL and visual filmstrips, and verify `head_sha`-pinned pull request evidence with a separately installed `trail` binary (`v0.2.1+` / `v0.2.2+`, resolved via `WIND_TRAIL_BIN`, package `libexec/bin/trail`, `~/.windstream/bin/trail`, `~/.local/bin/trail`, and `PATH`).
+
+```text
+wind trail [--store-dir <dir>] [--no-keychain] <snapshot|tui|list|view|diff|publish|verify|demo> [args…]
+wind trail help <subcommand>
+```
+
+Capture files on a clean or dirty working tree with `wind trail snapshot screenshot.png` (the capture verb is `snapshot`, with no `snap` alias). Use `wind trail list` to inspect recorded steps, `wind trail tui` to open the terminal step and diff inspector, `wind trail view --out-dir viewer.html` to export a standalone `<trail-viewer>` filmstrip, or `wind trail demo` for a zero-key offline walkthrough. Use `wind trail help <subcommand>` to see the installed companion's options.
+
+To compare two versions of a JSONL report, capture each version in the same stream and select the step numbers from `list`:
+
+```bash
+wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
+# Regenerate report.jsonl, then capture the second version.
+wind trail --no-keychain snapshot --stream checks report.jsonl --jsonl
+wind trail list --stream checks --jsonl
+wind trail diff 1 2 --stream checks --jsonl
+```
+
+Wind scrubs `WINDSTREAM_API_KEY` and Wind Stream tokens from the child environment. Trail can still use its own macOS Keychain lookup unless you pass `--no-keychain`. Configure hosted storage separately, for example with `TRAIL_STORE_URL` and `TRAIL_STORE_TOKEN`.
+
+## wind tri
+
+Triage, review, inspect, and apply `repo@sha`-grounded `tri.receipt.v1` tracker receipts with a separately installed `tri` binary (`v0.1.1+`, resolved via `WIND_TRI_BIN`, package `libexec/bin/tri`, `~/.windstream/bin/tri`, `~/.local/bin/tri`, and `PATH`). Use `wind tri demo --json` to inspect a sample receipt offline.
+
+```bash
+wind tri triage [SOURCE] [--repo <path>] [--sha <sha>] [--out <receipt.json>] [--attach[=<path>]] [tri flags…]
+wind tri review <receipt.json> [--out <receipt.json>] [--attach[=<path>]]
+wind tri inspect <target> [tri flags…] [--attach=<path>]
+wind tri apply <receipt.json> [--dry-run | --execute] [tri flags…]
+wind tri demo [--json]
+```
+
+`apply` previews changes (`--dry-run`) unless you pass `--execute`. To upload a receipt after a successful run, use `--attach` in a bound worktree with access to `wind attach`. Omit it to keep the receipt local.
 ## wind --version
 
 ```bash

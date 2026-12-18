@@ -26,6 +26,10 @@ See [Coding Agent Sessions](docs/sessions.md) for agent-specific notes and `wind
 
 [`wind run`](docs/run.md) is Wind's headless coding agent with access to state-of-the-art models: execute autonomous tasks, cross-provider reviews, parallel multi-model panels, and pipeable workflows from one Wind Stream sign-in; pair with [`wind farm`](docs/farm.md) for isolated local or cloud sandbox execution, and explore recipes in the [Multi-Model Cookbook](https://windstream.dev/cookbook).
 
+Use [`wind farm`](docs/commands.md#wind-farm) with Hourglass v0.6.0 to manage sandboxes directly. Run `wind farm providers --local` to see configured providers or `wind farm providers --managed` to check Wind Stream availability. Add `--farm` to `wind run` to lease a sandbox for one connected task. Managed sandboxes can incur charges.
+
+[`wind review`](docs/commands.md#wind-review) and [`wind diff`](docs/commands.md#wind-diff) run grounded SHA-pinned code reviews and zero-LLM local diff inspection, [`wind trail`](docs/commands.md#wind-trail) captures workstream snapshots and verifies SHA-pinned PR evidence, and [`wind tri`](docs/commands.md#wind-tri) triages and applies tracker receipts.
+
 ## Install
 
 **macOS / Linux (Homebrew)** (available once the distribution repos are public):
