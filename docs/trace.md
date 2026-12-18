@@ -3,7 +3,7 @@
 When a connected coding session runs or ends, wind's lifecycle hooks return a trace
 of the session to Wind Stream (on SessionEnd for Claude Code and Codex; per turn via
 wind's durable local sync server on `Stop` plus a `wind up` exit flush for Antigravity
-CLI). This page lists everything a trace carries — listed here up front, so nothing in
+CLI). This page lists everything a trace carries up front, so nothing in
 a trace is a discovery later.
 
 A trace is only sent from a worktree with a wind session manifest (created by
@@ -16,14 +16,14 @@ nothing. If Wind Stream is unreachable, the trace is persisted locally under
 
 The full session transcript, compressed: every prompt you typed, every
 response, and every tool call and result from the session. This is the body
-of the trace — the metadata below exists so common questions don't require
+of the trace; the metadata below exists so common questions don't require
 reading it.
 
 ## Metadata
 
 | Field | What it is |
 |-------|------------|
-| `model` | The model at session start (legacy — see `provenance.models` for the authoritative per-model record) |
+| `model` | The model at session start (legacy; see `provenance.models` for the authoritative per-model record) |
 | `cwd` | The worktree path the session ran in |
 | `started_at` / `ended_at` | Session start and end timestamps |
 | `git_log` | The last 50 commit subject lines of the branch, including author names as they appear in commit subjects' context |
@@ -36,7 +36,7 @@ A versioned block answering "what produced this work and what did it take":
 
 - Harness name and version (e.g. `claude-code 2.1.243`, `codex-cli`, or
   `antigravity-cli 1.5.16`)
-- Per-model token counts — input, output, cache writes, cache reads — keyed
+- Per-model token counts (input, output, cache writes, cache reads) keyed
   by exact model id, plus turn counts per model. These reflect the main
   session only; subagent transcript syncing and parent-child event/model
   correlation are tracked as a planned platform follow-up.
@@ -58,14 +58,14 @@ A versioned block answering "what produced this work and what did it take":
 
 **Billing context**
 
-- How the seat is connected — subscription or unknown — with the raw billing
+- How the seat is connected (subscription or unknown), with the raw billing
   type, seat tier when present, organization name and id, and account id and
   email from the local Claude Code login state (Antigravity CLI reports
   `billing_mode: "unknown"`). Wind ships this raw context so your Wind Stream
   organization can reason about usage and cost; wind itself computes no prices.
 - Whether an Anthropic API key was present (**Claude Code only**): wind's
   SessionEnd hook detects whether `ANTHROPIC_API_KEY` is set in its environment
-  and ships **a boolean only — never the key, its length, or any derivation of
+  and ships **a boolean only: never the key, its length, or any derivation of
   its value**. Non-Claude harnesses such as `antigravity-cli` omit
   `anthropic_api_key_env` entirely. This exists because a machine can carry an
   old subscription login while a session actually bills to an API key; shipping

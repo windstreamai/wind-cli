@@ -1,22 +1,11 @@
 # wind run
 
-Headless coding agent with access to state-of-the-art models — built to be driven by other agents, scripts, CI, [Wind Factory](factory.md), or you.
+Headless coding agent with access to state-of-the-art models, built to be driven by other agents, scripts, CI, [Wind Factory](factory.md), or you.
+
+Ask your agent to run a multi-agent workflow:
 
 ```bash
-# Research the codebase and draft a grounded Factory brief without touching source files
-wind run -m gemini-4-neon-high --allow-path "brief.md" --max-steps 30 -y \
-  "Trace webhook delivery and CI checks across src/ and .github/workflows/, then write a Factory brief to brief.md for per-endpoint backoff"
-
-# Execute the brief in an isolated Git worktree — patch applies only if every check passes
-wind run -m gpt-6.3-astra --brief-id "$BRIEF_ID" \
-  --worktree --max-steps 60 --max-budget 10.00 --output-dir ../runs -y \
-  "Execute this Factory brief end-to-end — keep settled decisions intact and pass the named checks: $(cat brief.md)"
-
-# Parallel architecture, risk, and invariant review across three model families
-wind run -m gemini-4-neon          --read-only -y --json "Architecture & blast-radius audit of src/" > .gemini.json &
-wind run -m gpt-6.3-astra          --read-only -y --json "Failure-mode & retry-hazard audit of src/" > .openai.json &
-wind run -m claude-fable-5-2-xhigh --read-only -y --json "Invariant & test-gap audit of src/"        > .claude.json &
-wait
+wind run "Fan out parallel GPT, Claude, and Gemini read-only audits across this repo to summarize the one thing that stands out, elect one agent to fix it in a worktree, and run a full review panel"
 ```
 
 ---
@@ -70,9 +59,38 @@ wind run -m gemini-4-neon-xhigh \
 
 ## Multi-model workflows
 
+### One-Thing operation
+
+Fan out parallel read-only audits across three model families to independently identify the single highest-impact issue in the repository, elect one agent to fix it in an isolated worktree, and run a full cross-provider review panel:
+
+```bash
+# 1. Fan out parallel read-only audits to summarize the one thing that stands out
+PROMPT="Audit this repository and in a few sentences summarize the one thing that stands out to fix."
+wind run -m gemini-4-neon    --read-only -y --json "$PROMPT" > .one-neon.json &
+wind run -m gpt-6.3-astra    --read-only -y --json "$PROMPT" > .one-astra.json &
+wind run -m claude-fable-5-2 --read-only -y --json "$PROMPT" > .one-fable.json &
+wait
+
+# 2. Elect one agent to fix it in a worktree
+wind run -m claude-opus-5-5 --allow-path ".one-thing.json" -yq \
+  'Compare .one-neon.json, .one-astra.json, and .one-fable.json. Converge on the one thing to fix, elect the best-suited model (gemini-4-neon, gpt-6.3-astra, or claude-opus-5-5), and write {"model":"<slug>","goal":"<concise fix spec>"} to .one-thing.json.'
+
+MODEL=$(jq -r '.model' .one-thing.json)
+GOAL=$(jq -r '.goal' .one-thing.json)
+
+wind run -m "$MODEL" --worktree --max-budget 8.00 -y \
+  "Fix this issue and verify the test suite passes: $GOAL"
+
+# 3. Run a full review panel on the fix
+wind run -m gemini-4-neon    --read-only -y --json "Architecture audit for $GOAL"       > .review-neon.json &
+wind run -m gpt-6.3-astra    --read-only -y --json "Risk & execution audit for $GOAL"   > .review-astra.json &
+wind run -m claude-fable-5-2 --read-only -y --json "Validation & rigor audit for $GOAL" > .review-fable.json &
+wait
+```
+
 ### Cross-provider verification from inside an agent
 
-Claude Code, Codex, and Antigravity can invoke `wind run` directly as a shell command — useful when you want a different model family to audit a diff or test an alternative hypothesis without leaving your session:
+Claude Code, Codex, and Antigravity can invoke `wind run` directly as a shell command when you want a different model family to audit a diff or test an alternative hypothesis without leaving your session:
 
 ```bash
 wind run -m claude-opus-5-5-xhigh --read-only --max-budget 5.00 -y --json \
@@ -151,7 +169,7 @@ Progress and credit notices write to `stderr`, keeping `stdout` clean for pipes,
 
 - **`--json`** writes one JSON object to `stdout` (`.status`, `.finish.summary`, `.finish.verification`, `.finish.changed_files`, `.run_receipt`).
 - **`-q`** writes three lines to `stdout` (`summary:`, `verified:`, `files:`) and suppresses `stderr` notices.
-- **Exit `0`** means the task completed; **`1`** means it hit `--max-steps` or `--max-budget`, had a command denied, or failed — so `&&` chains and CI steps stop on incomplete work.
+- **Exit `0`** means the task completed; **`1`** means it hit `--max-steps` or `--max-budget`, had a command denied, or failed, so `&&` chains and CI steps stop on incomplete work.
 
 ```bash
 # Pipe structured output into jq
@@ -174,6 +192,7 @@ FINDINGS=$(wind run -m gpt-6-luna-low --read-only -yq \
 |------|----------|----------------|
 | `--read-only` | Refuses all file writes | Reviews, audits, triage, parallel panels |
 | `--worktree` | Runs in a temporary Git worktree; applies patch only on exit `0` | Unattended fixes and refactors without dirtying your branch |
+| `--farm [<exec-url>]` | Leases a managed remote sandbox on connected runs (supports `--os`, `--gpu`, `--min-vram-gb`), or targets an existing [`wind farm`](farm.md) endpoint | Running untrusted commands, cross-OS checks, or GPU workloads off the host |
 | `--allow-path "<glob>"` | Restricts writes to matching relative paths *(repeatable)* | Locking `tests/**` during refactors; parallel workers |
 | `--max-budget <usd>` | Caps credit hold in USD (including single-turn worst-case headroom); releases unused credit on exit | Capping spend on unattended scripts and CI jobs |
 | `--max-steps <n>` | Caps turns (default `20`, up to `100` connected) | Multi-file brief execution (`50`–`100`) or tight tasks |
@@ -202,7 +221,8 @@ wait
 
 ## Reference
 
-- **[Command reference: `wind run`](commands.md#wind-run)** — full flag grammar, `wind run board`, `wind run inspect`, `--charter`, and `--session-id` retries
-- **[Command reference: `wind usage`](commands.md#wind-usage)** — credit balance, active holds, and `wind usage fund`
-- **[wind factory](factory.md)** — durable brief-to-PR cloud Factory builds
-- **[Multi-Model Agent Cookbook](https://windstream.dev/cookbook)** — copy-pasteable multi-model workflows
+- **[Command reference: `wind run`](commands.md#wind-run)**: full flag grammar, `wind run board`, `wind run inspect`, `--charter`, and `--session-id` retries
+- **[wind farm](farm.md)**: provider-neutral local and cloud execution sandboxes (`--farm`, `wind farm serve`, `wind farm mcp`)
+- **[Command reference: `wind usage`](commands.md#wind-usage)**: credit balance, active holds, and `wind usage fund`
+- **[wind factory](factory.md)**: durable brief-to-PR cloud Factory builds
+- **[Multi-Model Agent Cookbook](https://windstream.dev/cookbook)**: copy-pasteable multi-model workflows
